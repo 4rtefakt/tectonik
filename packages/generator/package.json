@@ -1,0 +1,13 @@
+{
+  "name": "@tectonik/generator",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "gen": "tsx src/cli.ts",
+    "examples": "tsx src/examples.ts"
+  },
+  "dependencies": {
+    "@tectonik/shared": "*"
+  }
+}
