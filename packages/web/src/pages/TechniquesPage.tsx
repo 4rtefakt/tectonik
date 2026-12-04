@@ -38,7 +38,10 @@ export function TechniquesPage() {
           <h2 id={`level-${level}`} className={`diff ${level}`}>
             {t.difficulty[level]}
           </h2>
-          <p className="muted">{t.levelIntro[level]}</p>
+          <p className="muted">
+            {t.levelIntro[level]}{" "}
+            <Link href={`/practice/${level}`}>{t.practiceCta(t.difficulty[level].toLowerCase())}</Link>
+          </p>
           {BY_LEVEL[level].map((tech) => {
             const e = TECHNIQUE_EXAMPLES.find((x) => x.technique === tech);
             return (

@@ -1,4 +1,5 @@
-import { DIFFICULTIES, rankByTime, type Difficulty, type DifficultyStats, type RecentResult, type StatsResponse } from "@tectonik/shared";
+import { DIFFICULTIES, median, rankByTime, type Difficulty, type DifficultyStats, type RecentResult, type Rival, type StatsResponse } from "@tectonik/shared";
+import { headToHead } from "./h2h.js";
 import { json, type Env } from "./http.js";
 import type { Player } from "./players.js";
 
@@ -25,10 +26,9 @@ export async function stats(env: Env, me: Player): Promise<Response> {
         WHERE a.player_id = ?1 AND NOT EXISTS (SELECT 1 FROM scores s WHERE s.player_id = a.player_id AND s.day = a.day)`,
     ).bind(me.id),
     env.DB.prepare(
-      `SELECT p.difficulty, AVG(s.time_ms) AS avg_ms
+      `SELECT p.difficulty, s.time_ms
          FROM scores s JOIN puzzles p ON p.day = s.day
-        WHERE s.player_id IN (SELECT friend_id FROM friendships WHERE player_id = ?1)
-        GROUP BY p.difficulty`,
+        WHERE s.player_id IN (SELECT friend_id FROM friendships WHERE player_id = ?1)`,
     ).bind(me.id),
     env.DB.prepare(
       `WITH circle(id) AS (SELECT ?1 UNION SELECT friend_id FROM friendships WHERE player_id = ?1)
@@ -39,7 +39,13 @@ export async function stats(env: Env, me: Player): Promise<Response> {
   ]);
   const mine = (mineRes!.results ?? []) as MyScore[];
   const started = ((startedRes!.results ?? [])[0] as { n: number } | undefined)?.n ?? 0;
-  const friendsAvg = new Map(((friendsRes!.results ?? []) as { difficulty: Difficulty; avg_ms: number }[]).map((r) => [r.difficulty, r.avg_ms]));
+  const friendTimes = new Map<Difficulty, number[]>();
+  for (const r of (friendsRes!.results ?? []) as { difficulty: Difficulty; time_ms: number }[]) {
+    let list = friendTimes.get(r.difficulty);
+    if (!list) friendTimes.set(r.difficulty, (list = []));
+    list.push(r.time_ms);
+  }
+  const mean = (xs: number[]) => (xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : null);
 
   // rang de chaque jour dans mon cercle
   const byDay = new Map<string, { player: number; timeMs: number }[]>();
@@ -55,13 +61,15 @@ export async function stats(env: Env, me: Player): Promise<Response> {
 
   const byDifficulty: DifficultyStats[] = DIFFICULTIES.map((difficulty) => {
     const times = mine.filter((s) => s.difficulty === difficulty).map((s) => s.time_ms);
-    const avg = friendsAvg.get(difficulty);
+    const theirs = friendTimes.get(difficulty) ?? [];
     return {
       difficulty,
       solved: times.length,
       bestMs: times.length ? Math.min(...times) : null,
-      avgMs: times.length ? Math.round(times.reduce((a, b) => a + b, 0) / times.length) : null,
-      friendsAvgMs: avg === undefined || avg === null ? null : Math.round(avg),
+      avgMs: mean(times),
+      medianMs: median(times),
+      friendsAvgMs: mean(theirs),
+      friendsMedianMs: median(theirs),
     };
   });
   const recent: RecentResult[] = mine.slice(0, 10).map((s) => ({
@@ -78,6 +86,19 @@ export async function stats(env: Env, me: Player): Promise<Response> {
     return r.rank === 1 && r.of >= 2;
   }).length;
 
+  // face-à-face : pseudo et code des amis affrontés au moins une fois
+  const h2h = await headToHead(env, me.id);
+  const people = h2h.size
+    ? (
+        await env.DB.prepare(`SELECT id, pseudo, friend_code FROM players WHERE id IN (${[...h2h.keys()].map(() => "?").join(",")})`)
+          .bind(...h2h.keys())
+          .all<{ id: number; pseudo: string; friend_code: string }>()
+      ).results
+    : [];
+  const rivals: Rival[] = people
+    .map((p) => ({ pseudo: p.pseudo, friendCode: p.friend_code, ...h2h.get(p.id)! }))
+    .sort((a, b) => b.common - a.common || a.pseudo.localeCompare(b.pseudo));
+
   return json(env, {
     solved: mine.length,
     started,
@@ -86,5 +107,6 @@ export async function stats(env: Env, me: Player): Promise<Response> {
     wins,
     byDifficulty,
     recent,
+    rivals,
   } satisfies StatsResponse);
 }

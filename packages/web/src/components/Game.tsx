@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
-import { conflicts, digitCounts, digitsToString, digitTotals, geometry, hintFor, hintKey, isComplete, penaltyMs, type Hint, type PuzzleData, type Score } from "@tectonik/shared";
+import { conflicts, digitCounts, digitTotals, geometry, hintFor, hintKey, isComplete, penaltyMs, type Hint, type PuzzleData, type Score } from "@tectonik/shared";
 import { useT } from "../i18n/index.js";
-import { api, ApiError } from "../lib/api.js";
+import { ApiError } from "../lib/api.js";
 import { formatTime } from "../lib/format.js";
 import { initialState, reduce, wrongCells, type GameAction, type GameState, type Puzzle } from "../lib/game.js";
 import { describeHint } from "../lib/hintText.js";
@@ -10,23 +10,32 @@ import { useIdentity } from "../hooks/useIdentity.js";
 import { TectonicGrid } from "./TectonicGrid.js";
 import { BulbIcon, CheckIcon, EraseIcon, PencilIcon, RedoIcon, UndoIcon } from "./Icons.js";
 
+export interface Counts {
+  mistakes: number;
+  wrong: number;
+  hints: number;
+}
+
 interface Props {
-  day: string;
+  /** clé de sauvegarde de la partie en cours : le jour, ou « practice-easy »… */
+  saveKey: string;
   puzzle: PuzzleData;
   startedAt: number;
   /** heure serveur − heure locale, pour un chrono juste même si l'horloge du téléphone dérive */
   offset: number;
+  /** envoie la grille finie (au serveur, ou en local pour l'entraînement) et renvoie le score retenu */
+  onSubmit: (values: number[], counts: Counts) => Promise<Score>;
   onSolved: (score: Score, values: number[]) => void;
 }
 
 /** Durée d'un appui long sur une touche du pavé (note au lieu de chiffre). */
 const LONG_PRESS_MS = 420;
 
-export function Game({ day, puzzle, startedAt, offset, onSolved }: Props) {
+export function Game({ saveKey, puzzle, startedAt, offset, onSubmit, onSolved }: Props) {
   const t = useT();
   const { profile } = useIdentity();
   const [check, setCheckState] = useState(getCheck);
-  const [bigNotes] = useState(() => getBigNotes(profile.pseudo));
+  const [bigNotes] = useState(() => getBigNotes(profile?.pseudo ?? ""));
   const [tints] = useState(getTints);
   const [digitFirst] = useState(getDigitFirst);
   const [zoneKeypad] = useState(getZoneKeypad);
@@ -35,7 +44,7 @@ export function Game({ day, puzzle, startedAt, offset, onSolved }: Props) {
   const [s, dispatch] = useReducer(
     (st: GameState, a: GameAction) => reduce(p, st, a),
     null,
-    () => initialState(p, getProgress(day, p.g.cells)),
+    () => initialState(p, getProgress(saveKey, p.g.cells)),
   );
   /** saisie « chiffre d'abord » : chiffre (ou note) armé au pavé */
   const [armed, setArmed] = useState<{ d: number; note: boolean } | null>(null);
@@ -46,8 +55,8 @@ export function Game({ day, puzzle, startedAt, offset, onSolved }: Props) {
   useEffect(() => {
     const history = complete ? [] : s.history;
     const future = complete ? [] : s.future;
-    setProgress(day, { values: s.values, notes: s.notes, mistakes: s.mistakes, wrong: s.wrong, flagged: s.flagged, hints: s.hints, hinted: s.hinted, history, future });
-  }, [day, complete, s.values, s.notes, s.mistakes, s.wrong, s.flagged, s.hints, s.hinted, s.history, s.future]);
+    setProgress(saveKey, { values: s.values, notes: s.notes, mistakes: s.mistakes, wrong: s.wrong, flagged: s.flagged, hints: s.hints, hinted: s.hinted, history, future });
+  }, [saveKey, complete, s.values, s.notes, s.mistakes, s.wrong, s.flagged, s.hints, s.hinted, s.history, s.future]);
 
   // vérification déjà active (réglage) : les erreurs d'une partie reprise comptent
   useEffect(() => {
@@ -86,19 +95,29 @@ export function Game({ day, puzzle, startedAt, offset, onSolved }: Props) {
   }, [digitFirst, zoneKeypad, g, s.selected, s.values]);
 
   // Grille pleine et sans conflit : c'est la solution (unique), on envoie.
-  const [submit, setSubmit] = useState<"idle" | "sending" | "failed" | "wrong">("idle");
+  const [submit, setSubmit] = useState<"idle" | "sending" | "done" | "failed" | "wrong">("idle");
   const latest = useRef(s);
   latest.current = s;
+  // Toujours les derniers rappels du parent, sans que leur identité relance l'envoi :
+  // l'entraînement enregistre le résultat dans son état, ce qui recrée ses rappels.
+  const handlers = useRef({ onSubmit, onSolved });
+  handlers.current = { onSubmit, onSolved };
+  const inFlight = useRef(false);
   const send = useCallback(async () => {
+    if (inFlight.current) return;
+    inFlight.current = true;
     const st = latest.current;
     setSubmit("sending");
     try {
-      const res = await api.finish(day, digitsToString(st.values), st.mistakes, st.wrong, st.hints);
-      onSolved(res.score, st.values);
+      const score = await handlers.current.onSubmit(st.values, { mistakes: st.mistakes, wrong: st.wrong, hints: st.hints });
+      handlers.current.onSolved(score, st.values);
+      // l'entraînement garde la grille affichée : plus de « Vérification… » une fois le score retenu
+      setSubmit("done");
     } catch (e) {
+      inFlight.current = false;
       setSubmit(e instanceof ApiError && e.code === "wrong" ? "wrong" : "failed");
     }
-  }, [day, onSolved]);
+  }, []);
   useEffect(() => {
     if (complete && submit === "idle") void send();
     if (!complete && submit === "wrong") setSubmit("idle");

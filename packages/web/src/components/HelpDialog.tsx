@@ -35,6 +35,9 @@ export function HelpDialog({ open, onClose }: { open: boolean; onClose: () => vo
         <Link href="/techniques" className="button" onClick={onClose}>
           {t.techniques}
         </Link>
+        <Link href="/practice" className="button" onClick={onClose}>
+          {t.practice}
+        </Link>
       </p>
       <button type="button" className="primary" onClick={onClose} autoFocus>
         {t.close}

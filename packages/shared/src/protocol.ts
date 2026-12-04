@@ -117,9 +117,22 @@ export interface BoardResponse {
   waiting: BoardWaiting[];
 }
 
+/** Face-à-face avec un ami : les jours où nous avons fini tous les deux. */
+export interface HeadToHead {
+  /** jours que nous avons finis tous les deux */
+  common: number;
+  wins: number;
+  losses: number;
+  ties: number;
+  /** écart moyen (son temps − le mien) : positif quand je suis plus rapide */
+  avgGapMs: number;
+}
+
 export interface Friend {
   pseudo: string;
   friendCode: string;
+  /** null tant que nous n'avons fini aucune grille en commun */
+  h2h: HeadToHead | null;
   /** il ou elle m'a aussi ajouté·e */
   mutual: boolean;
   addedAt: number;
@@ -168,8 +181,16 @@ export interface DifficultyStats {
   solved: number;
   bestMs: number | null;
   avgMs: number | null;
-  /** moyenne de mes amis (sans moi) à ce niveau, null s'ils n'en ont fini aucune */
+  /** temps médian : une grille laissée ouverte des heures ne fausse pas tout */
+  medianMs: number | null;
+  /** moyenne et médiane de mes amis (sans moi) à ce niveau, null s'ils n'en ont fini aucune */
   friendsAvgMs: number | null;
+  friendsMedianMs: number | null;
+}
+
+export interface Rival extends HeadToHead {
+  pseudo: string;
+  friendCode: string;
 }
 
 export interface RecentResult {
@@ -197,4 +218,6 @@ export interface StatsResponse {
   byDifficulty: DifficultyStats[];
   /** 10 dernières grilles finies, de la plus récente à la plus ancienne */
   recent: RecentResult[];
+  /** face-à-face avec chacun de mes amis, du plus souvent affronté au moins souvent */
+  rivals: Rival[];
 }

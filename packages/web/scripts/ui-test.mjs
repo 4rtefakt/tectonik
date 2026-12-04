@@ -50,6 +50,7 @@ try {
   watch(alice, "A");
   await alice.goto(base);
   await alice.waitForSelector(".intro-card", { timeout: 15000 });
+  if (await alice.evaluate(() => localStorage.getItem("tectonik:secret"))) fail("pas de profil créé à la simple visite");
   if ((await alice.locator(".tecto.hidden .t-digit").count()) !== 0) fail("la grille ne doit pas être visible avant le départ");
   await alice.screenshot({ path: `${shots}/a-intro.png` });
   await alice.click(".intro-card button");
@@ -145,6 +146,11 @@ try {
   if (!(await alice.locator(".result").textContent()).includes(`${penalty} s de pénalité`)) fail("pénalité dans le résultat");
   await alice.waitForSelector(".ranking li.me");
   await alice.screenshot({ path: `${shots}/a-solved.png`, fullPage: true });
+  // image du résultat : sans partage natif (ordinateur), elle se télécharge
+  const [dl] = await Promise.all([alice.waitForEvent("download"), alice.click(".result-actions button:has-text('Image')")]);
+  await dl.saveAs(`${shots}/a-share.png`);
+  const png = readFileSync(`${shots}/a-share.png`);
+  if (png.length < 20_000 || png.toString("hex", 0, 4) !== "89504e47") fail(`image de partage (${png.length} octets)`);
   log("Alice : grille finie en", timeA);
 
   await alice.click("a[href='/friends']");
@@ -156,6 +162,11 @@ try {
   const bob = await ctxB.newPage();
   watch(bob, "B");
   await bob.goto(`${base}/${today}/vs/${codeA}`);
+  // sans profil, le défi attend un geste : un robot qui ouvre le lien n'ajoute personne
+  await bob.waitForSelector(".duel button.primary", { timeout: 15000 });
+  if (await bob.evaluate(() => localStorage.getItem("tectonik:secret"))) fail("pas de profil avant d'accepter le défi");
+  await bob.screenshot({ path: `${shots}/b-duel-anon.png` });
+  await bob.click(".duel button.primary");
   await bob.waitForSelector(".duel .duel-times", { timeout: 15000 });
   await bob.waitForFunction((t) => document.querySelector(".duel-times")?.textContent?.includes(t), timeA);
   if (!(await bob.locator(".duel").textContent()).includes("is now in your friends")) fail("ajout par le lien de duel");
@@ -203,6 +214,7 @@ try {
   await alice.goto(`${base}/stats`);
   await alice.waitForSelector(".stats-table");
   if (!(await alice.locator(".ranking.recent").textContent()).includes("2e sur 2")) fail("rang dans les statistiques");
+  if (!(await alice.locator(".ranking.rivals").textContent()).includes("0 – 1")) fail("face-à-face dans les statistiques");
   if ((await alice.locator(".tile-value").first().textContent()).trim() !== "1") fail("grilles finies");
   await alice.screenshot({ path: `${shots}/a-stats.png`, fullPage: true });
   // calendrier : le jour fini y est
@@ -219,6 +231,7 @@ try {
   const man = await alice.request.get(`${base}/manifest.webmanifest`);
   if (!man.ok() || (await man.json()).name !== "Tectonik") fail("manifeste");
   for (const f of ["icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png", "sw.js"]) if (!(await alice.request.get(`${base}/${f}`)).ok()) fail(f);
+  if (!(await (await alice.request.get(`${base}/robots.txt`)).text()).includes("Disallow: /add/")) fail("robots.txt");
   log("Alice : statistiques, calendrier, techniques et fichiers d'installation");
 
   // jour passé depuis le bandeau (la première puce ouvre le calendrier)
@@ -252,6 +265,25 @@ try {
 
   await alice.goto(base);
   await alice.waitForFunction(() => [...document.querySelectorAll(".ranking li")].some((li) => li.textContent.includes("Bob")));
+
+  // entraînement : une grille moyenne finie, une nouvelle tout de suite, puis une 9 × 9 experte générée dans le navigateur
+  await alice.goto(`${base}/practice/medium`);
+  await alice.waitForSelector(".practice .keypad", { timeout: 30000 });
+  const ps = await alice.evaluate(() => JSON.parse(localStorage.getItem("tectonik:practice:medium")));
+  const pcells = (i) => alice.locator(".practice .t-cell").nth(i);
+  for (const i of [...ps.puzzle.grid].flatMap((ch, j) => (ch === "0" ? [j] : []))) {
+    await pcells(i).click();
+    await alice.keyboard.press(ps.puzzle.solution[i]);
+  }
+  await alice.waitForSelector(".practice .result");
+  await alice.screenshot({ path: `${shots}/a-practice-done.png`, fullPage: true });
+  await alice.click(".practice .result button.primary");
+  await alice.waitForFunction((id) => JSON.parse(localStorage.getItem("tectonik:practice:medium")).id !== id && !document.querySelector(".practice .result"), ps.id, { timeout: 30000 });
+  await alice.goto(`${base}/practice/expert`);
+  await alice.waitForSelector(".practice .keypad", { timeout: 30000 });
+  if ((await alice.locator(".practice .t-cell").count()) !== 81) fail("grille experte 9 × 9");
+  await alice.screenshot({ path: `${shots}/a-practice-expert.png`, fullPage: true });
+  log("Alice : image du résultat, face-à-face, entraînement (moyen fini, expert généré)");
 
   // 6. Dave, nouveau sur téléphone : tutoriel guidé, puis une grille passée en « chiffre d'abord »
   const ctxD = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, locale: "fr-FR" });

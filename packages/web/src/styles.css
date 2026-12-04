@@ -394,6 +394,10 @@ kbd { font-family: inherit; font-size: 0.85rem; background: var(--bg); border: 1
 .stats-table .time { font-family: var(--mono); }
 .ranking.recent .who { text-decoration: none; color: var(--ink); }
 .ranking.recent .who::first-letter { text-transform: uppercase; }
+.h2h-record { font-family: var(--mono); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.h2h-record.ahead { color: var(--ok); }
+.h2h-record.behind { color: var(--danger); }
+.ranking.rivals li { flex-wrap: wrap; row-gap: 0.1rem; }
 .ranking.recent .who:hover { text-decoration: underline; }
 
 /* Calendrier */
@@ -418,6 +422,13 @@ a.month-day:hover { border-color: var(--muted); }
 .month-day.started .md-state { color: var(--accent); font-weight: 800; }
 .chip.all { justify-content: center; gap: 0.2rem; color: var(--accent); }
 .chip.all svg { width: 18px; height: 18px; }
+
+/* Entraînement */
+.practice-levels { flex-wrap: wrap; }
+.seg-link { border-radius: 999px; padding: 0.3rem 0.8rem; min-height: 34px; display: inline-flex; align-items: center; font-size: 0.9rem; font-weight: 700; text-decoration: none; }
+.seg-link.on { background: var(--accent-soft); color: var(--ink); }
+.practice .play-main { margin: 0; }
+.practice .result { gap: 0.5rem; }
 
 /* Mobile */
 @media (max-width: 600px) {

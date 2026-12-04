@@ -1,13 +1,20 @@
+import type { StatsResponse } from "@tectonik/shared";
 import { useT } from "../i18n/index.js";
 import { api } from "../lib/api.js";
 import { formatDay, formatTime } from "../lib/format.js";
 import { useApi } from "../hooks/useApi.js";
+import { useIdentity } from "../hooks/useIdentity.js";
 import { Link } from "../components/Link.js";
+
+const EMPTY: StatsResponse = { solved: 0, started: 0, totalMs: 0, clean: 0, wins: 0, byDifficulty: [], recent: [], rivals: [] };
 
 /** Mes statistiques : totaux, temps par niveau (avec la moyenne de mes amis) et dernières grilles. Pas de série. */
 export function StatsPage() {
   const t = useT();
-  const stats = useApi(() => api.stats(), []);
+  const { profile } = useIdentity();
+  const hasProfile = profile !== null;
+  // sans profil : rien à compter (et pas de profil créé pour une simple visite)
+  const stats = useApi(() => (hasProfile ? api.stats() : Promise.resolve(EMPTY)), [hasProfile]);
   const s = stats.data;
   const time = (ms: number | null) => (ms === null ? "–" : formatTime(ms));
   return (
@@ -50,7 +57,7 @@ export function StatsPage() {
                   <th scope="col">{t.colLevel}</th>
                   <th scope="col">{t.colSolved}</th>
                   <th scope="col">{t.colBest}</th>
-                  <th scope="col">{t.colAvg}</th>
+                  <th scope="col">{t.colMedian}</th>
                   <th scope="col">{t.colFriends}</th>
                 </tr>
               </thead>
@@ -62,14 +69,30 @@ export function StatsPage() {
                     </th>
                     <td>{d.solved}</td>
                     <td className="time">{time(d.bestMs)}</td>
-                    <td className="time">{time(d.avgMs)}</td>
-                    <td className="time muted">{time(d.friendsAvgMs)}</td>
+                    <td className="time">{time(d.medianMs)}</td>
+                    <td className="time muted">{time(d.friendsMedianMs)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
             <p className="muted small">{t.statsFriendsNote}</p>
           </section>
+
+          {s.rivals.length > 0 && (
+            <section className="card" aria-labelledby="h2h">
+              <h2 id="h2h">{t.h2hTitle}</h2>
+              <ol className="ranking rivals">
+                {s.rivals.map((r) => (
+                  <li key={r.friendCode}>
+                    <span className="who">{r.pseudo}</span>
+                    <span className={`h2h-record ${r.wins > r.losses ? "ahead" : r.wins < r.losses ? "behind" : ""}`}>{t.h2hRecord(r.wins, r.losses, r.ties)}</span>
+                    <span className="muted small">{t.h2hGap(formatTime(Math.abs(r.avgGapMs)), r.avgGapMs >= 0)}</span>
+                  </li>
+                ))}
+              </ol>
+              <p className="muted small">{t.h2hNote}</p>
+            </section>
+          )}
 
           <section className="card" aria-labelledby="recent">
             <h2 id="recent">{t.statsRecent}</h2>
@@ -94,6 +117,9 @@ export function StatsPage() {
         </Link>
         <Link href="/techniques" className="button">
           {t.techniques}
+        </Link>
+        <Link href="/practice" className="button">
+          {t.practice}
         </Link>
       </p>
     </main>

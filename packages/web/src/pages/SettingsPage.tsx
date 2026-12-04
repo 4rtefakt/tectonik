@@ -19,11 +19,15 @@ export function extractSecret(raw: string): string | null {
 
 export function SettingsPage() {
   const t = useT();
-  const { profile, setProfile } = useIdentity();
-  const [pseudo, setPseudo] = useState(profile.pseudo);
+  const { profile, setProfile, ensureProfile } = useIdentity();
+  const [pseudo, setPseudo] = useState(profile?.pseudo ?? "");
+  // profil créé au premier geste sur cette page : le champ prend son pseudo
+  useEffect(() => {
+    if (profile) setPseudo(profile.pseudo);
+  }, [profile]);
   const [pseudoMsg, setPseudoMsg] = useState<{ text: string; error: boolean } | null>(null);
   const [check, setCheckState] = useState(getCheck);
-  const [bigNotes, setBigNotesState] = useState(() => getBigNotes(profile.pseudo));
+  const [bigNotes, setBigNotesState] = useState(() => getBigNotes(profile?.pseudo ?? ""));
   const [tints, setTintsState] = useState(getTints);
   const [digitFirst, setDigitFirstState] = useState(getDigitFirst);
   const [zoneKeypad, setZoneKeypadState] = useState(getZoneKeypad);
@@ -41,6 +45,7 @@ export function SettingsPage() {
     const clean = sanitizePseudo(pseudo);
     if (!clean) return setPseudoMsg({ text: t.badPseudo, error: true });
     try {
+      await ensureProfile();
       const p = await api.rename(clean);
       setProfile(p);
       setPseudo(p.pseudo);
@@ -89,7 +94,7 @@ export function SettingsPage() {
               aria-describedby="pseudo-hint"
               aria-invalid={pseudoMsg?.error || undefined}
             />
-            <button type="submit" className="primary" disabled={pseudo.trim() === profile.pseudo}>
+            <button type="submit" className="primary" disabled={pseudo.trim() === (profile?.pseudo ?? "")}>
               {t.save}
             </button>
           </div>
@@ -97,9 +102,11 @@ export function SettingsPage() {
             {pseudoMsg?.text ?? t.pseudoHint}
           </p>
         </form>
-        <p className="small">
-          {t.yourCode} <strong className="friend-code small-code">{profile.friendCode}</strong> · <Link href="/friends">{t.inviteLink}</Link>
-        </p>
+        {profile && (
+          <p className="small">
+            {t.yourCode} <strong className="friend-code small-code">{profile.friendCode}</strong> · <Link href="/friends">{t.inviteLink}</Link>
+          </p>
+        )}
       </section>
 
       <section className="card">
@@ -225,7 +232,7 @@ export function SettingsPage() {
         <h2 id="transfer-title">{t.transfer}</h2>
         <p className="muted">{t.transferIntro}</p>
         {!showSecret ? (
-          <button type="button" onClick={() => setShowSecret(true)}>
+          <button type="button" onClick={() => void ensureProfile().then(() => setShowSecret(true))}>
             {t.showCode}
           </button>
         ) : (
