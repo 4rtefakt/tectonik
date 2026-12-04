@@ -55,3 +55,11 @@ export function seasonTable<P>(days: readonly string[], scores: readonly SeasonS
   });
   return table;
 }
+
+/** Médiane (moyenne des deux du milieu pour un nombre pair), null pour une liste vide. */
+export function median(values: readonly number[]): number | null {
+  if (!values.length) return null;
+  const v = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(v.length / 2);
+  return v.length % 2 ? v[mid]! : Math.round((v[mid - 1]! + v[mid]!) / 2);
+}

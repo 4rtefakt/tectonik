@@ -31,6 +31,14 @@ const expect = (cond, msg) => cond || fail(msg);
 expect((await api("GET", "/api/health")).data?.ok, "health");
 expect((await api("GET", "/api/player")).status === 401, "sans jeton → 401");
 
+// sans profil : bandeau des jours et grille masquée lisibles, rien de personnel
+const anonDays = await api("GET", "/api/days");
+expect(anonDays.status === 200 && anonDays.data.days.length > 0 && anonDays.data.days.every((d) => d.state === "new"), "jours sans profil");
+const anonPuzzle = await api("GET", `/api/puzzle/${anonDays.data.today}`);
+expect(anonPuzzle.status === 200 && anonPuzzle.data.puzzle === null && anonPuzzle.data.startedAt === null && anonPuzzle.data.width > 0, "grille masquée sans profil");
+expect((await api("GET", `/api/board/${anonDays.data.today}`)).status === 401, "classement sans profil → 401");
+expect((await api("POST", "/api/start", { body: { day: anonDays.data.today } })).status === 401, "départ sans profil → 401");
+
 const a = await api("POST", "/api/player", { body: { lang: "fr" } });
 const b = await api("POST", "/api/player", { body: { lang: "en" } });
 expect(a.status === 201 && b.status === 201, `création ${a.status} ${b.status}`);
@@ -99,6 +107,8 @@ expect(boardB.data.entries.length === 1 && boardB.data.entries[0].me, "classemen
 await api("POST", `/api/friends/${A.friendCode}`, { token: B.secret });
 const friendsA = await api("GET", "/api/friends", { token: A.secret });
 expect(friendsA.data.friends[0].mutual, "amitié réciproque");
+const h = friendsA.data.friends[0].h2h;
+expect(h && h.common === 1 && h.wins === 0 && h.losses === 1 && h.ties === 0 && h.avgGapMs < 0, `face-à-face dans la liste d'amis ${JSON.stringify(h)}`);
 const boardB2 = await api("GET", `/api/board/${past}`, { token: B.secret });
 expect(boardB2.data.entries.length === 0 && boardB2.data.waiting.some((w) => w.me && w.started), "jour passé commencé");
 
@@ -113,9 +123,11 @@ const statsA = await api("GET", "/api/stats", { token: A.secret });
 const lvl = statsA.data.byDifficulty.find((d) => d.solved === 1);
 expect(statsA.status === 200 && statsA.data.solved === 1 && statsA.data.clean === 0 && lvl && lvl.bestMs === fin.data.score.timeMs, `stats de A ${JSON.stringify(statsA.data)}`);
 expect(statsA.data.recent[0].day === today && statsA.data.recent[0].rank === 2 && statsA.data.recent[0].of === 2 && statsA.data.recent[0].hints === 1, "rang de A dans son cercle");
-expect(lvl.friendsAvgMs === finB.data.score.timeMs, "moyenne des amis de A");
+expect(lvl.friendsAvgMs === finB.data.score.timeMs && lvl.friendsMedianMs === finB.data.score.timeMs && lvl.medianMs === fin.data.score.timeMs, "moyenne et médianes");
+expect(statsA.data.rivals.length === 1 && statsA.data.rivals[0].pseudo === B.pseudo && statsA.data.rivals[0].losses === 1, `face-à-face de A ${JSON.stringify(statsA.data.rivals)}`);
 const statsB = await api("GET", "/api/stats", { token: B.secret });
 expect(statsB.data.wins === 1 && statsB.data.clean === 1 && statsB.data.started === 1, `stats de B ${JSON.stringify(statsB.data)}`);
+expect(statsB.data.rivals[0]?.wins === 1 && statsB.data.rivals[0].avgGapMs > 0, "face-à-face de B");
 expect((await api("GET", "/api/stats")).status === 401, "stats sans jeton");
 const boardHints = await api("GET", `/api/board/${today}`, { token: A.secret });
 expect(boardHints.data.entries.find((e) => e.me).hints === 1, "indices dans le classement");

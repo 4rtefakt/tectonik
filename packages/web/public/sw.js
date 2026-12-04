@@ -21,10 +21,21 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-/** Retire du cache les fichiers /assets/ que la nouvelle page ne référence plus (anciens déploiements). */
+const refs = (text) => [...text.matchAll(/\/assets\/[^"'\s)`]+/g)].map((m) => m[0]);
+
+/**
+ * Retire du cache les fichiers /assets/ que la nouvelle version ne référence
+ * plus (anciens déploiements). Les références suivent la page puis ses scripts
+ * (le générateur de l'entraînement n'est cité que par le script principal).
+ */
 async function prune(html) {
-  const keep = new Set([...html.matchAll(/\/assets\/[^"'\s)]+/g)].map((m) => m[0]));
+  const keep = new Set(refs(html));
   const cache = await caches.open(CACHE);
+  for (const path of [...keep]) {
+    if (!path.endsWith(".js")) continue;
+    const res = (await cache.match(path)) ?? (await fetch(path).catch(() => null));
+    if (res && res.ok) for (const r of refs(await res.clone().text())) keep.add(r);
+  }
   for (const req of await cache.keys()) {
     const path = new URL(req.url).pathname;
     if (path.startsWith("/assets/") && !keep.has(path)) await cache.delete(req);

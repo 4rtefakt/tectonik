@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { geometry } from "@tectonik/shared";
 import { initialState, reduce, type GameAction, type GameState, type Puzzle } from "../src/lib/game.js";
-import { getBigNotes, getProgress, getTints, setBigNotes, setProgress, setTints } from "../src/lib/storage.js";
+import { clearProgress, getBigNotes, getPractice, getPracticeBest, getProgress, getTints, setBigNotes, setPractice, setPracticeBest, setProgress, setTints } from "../src/lib/storage.js";
 
 // 5 × 7, sept zones de cinq cases ; première ligne : zone « 0 », solution 5 4 3 1 2.
 const LAYOUT = { width: 5, height: 7, regions: "00000111112222345233455534665344666" };
@@ -138,6 +138,20 @@ describe("stockage local", () => {
     const p = getProgress("2026-11-03", 35)!;
     expect([p.mistakes, p.wrong, p.history, p.future]).toEqual([2, 0, [], []]);
     expect(getProgress("2026-11-03", 48)).toBeNull();
+  });
+
+  it("garde la grille d'entraînement et le meilleur temps par niveau", () => {
+    expect(getPractice("hard")).toBeNull();
+    const state = { id: "abc", puzzle: { width: 5, height: 7, regions: LAYOUT.regions, grid: GIVENS, solution: SOLUTION }, startedAt: 1 };
+    setPractice("hard", state);
+    expect(getPractice("hard")).toEqual(state);
+    expect(getPractice("easy")).toBeNull();
+    expect(getPracticeBest("hard")).toBeNull();
+    setPracticeBest("hard", 61_000);
+    expect(getPracticeBest("hard")).toBe(61_000);
+    setProgress("practice-hard-abc", { values: new Array(35).fill(0), notes: new Array(35).fill(0), mistakes: 0, wrong: 0, flagged: [], hints: 0, hinted: [], history: [], future: [] });
+    clearProgress("practice-hard-abc");
+    expect(getProgress("practice-hard-abc", 35)).toBeNull();
   });
 
   it("zones colorées par défaut", () => {

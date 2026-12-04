@@ -41,7 +41,17 @@ chacun joue seul, on compare les temps.
 
 ## Identité anonyme
 
-- Première visite : `POST /api/player {lang}` crée un secret (32 octets aléatoires,
+- Pas de profil à la simple visite : le front le crée au premier geste du joueur
+  (toucher, clic, touche du clavier) ou à une vraie action (découvrir une grille,
+  accepter une invitation ou un défi, ajouter un ami…). Les robots qui exécutent
+  le JavaScript en créaient des centaines. Sans profil, `GET /api/days` et
+  `GET /api/puzzle/:day` répondent quand même (états « new », dimensions et
+  difficulté seulement) ; les liens `/add/…` et `…/vs/…` attendent un clic avant
+  d'ajouter qui que ce soit, et `robots.txt` les écarte des moteurs.
+- Ménage quotidien (`[triggers] crons`, `src/cleanup.ts`) : un profil jamais
+  utilisé pour commencer une grille, que personne n'a ajouté et créé il y a plus
+  de 7 jours est supprimé, avec ses ajouts d'amis.
+- Création : `POST /api/player {lang}` crée un secret (32 octets aléatoires,
   base64url), un code ami (6 caractères parmi `ABCDEFGHJKMNPQRSTUVWXYZ23456789`) et
   un pseudo au hasard (animal + adjectif, en français ou en anglais selon la
   langue du navigateur ; numéro ajouté seulement en cas de doublon). Limité à 10
@@ -118,8 +128,8 @@ faux) ; `0002_hints.sql` ajoute `scores.hints`.
 | POST | /api/finish | valider et enregistrer le temps |
 | GET | /api/board/:day | moi + amis, triés par temps ; amis sans score à part |
 | GET | /api/season/:day | points de la semaine qui contient ce jour |
-| GET | /api/friends | ma liste (avec « m'a ajouté aussi ») |
-| GET | /api/stats | mes totaux, temps par niveau (et moyenne de mes amis), 10 dernières grilles avec mon rang |
+| GET | /api/friends | ma liste (avec « m'a ajouté aussi » et notre face-à-face) |
+| GET | /api/stats | mes totaux, temps par niveau (médiane et moyenne, les miennes et celles de mes amis), 10 dernières grilles avec mon rang, face-à-face avec chaque ami |
 | POST | /api/friends/:code | ajouter |
 | DELETE | /api/friends/:code | retirer |
 
@@ -129,7 +139,7 @@ Erreurs : `{ "error": "unauthorized" | "bad_day" | "not_yet" | "not_found" | "no
 
 - `/` grille du jour, `/<jour>` un jour passé, `/<jour>/vs/<code>` duel,
   `/add/<code>`, `/friends`, `/settings`, `/restore#<secret>`, `/stats`,
-  `/calendar`, `/techniques`, `/tutorial`.
+  `/calendar`, `/techniques`, `/tutorial`, `/practice/<niveau>`.
 - Avant le départ, grille masquée (dimensions seulement) et bouton « Découvrir
   la grille ». En jeu : chrono (recalé sur l'heure du serveur), notes, annuler,
   rétablir, effacer, surlignage de la zone et des voisines de la case choisie et
@@ -166,6 +176,18 @@ Erreurs : `{ "error": "unauthorized" | "bad_day" | "not_yet" | "not_found" | "no
   moyenne des amis, dernières grilles avec le rang du jour. Pas de série.
 - Calendrier (`/calendar`) : les grilles mois par mois ; le bandeau du haut ne
   montre plus que les deux dernières semaines, avec une puce « Tout ».
+- Entraînement (`/practice/<niveau>`) : grilles générées dans le navigateur par
+  le paquet `generator` (Web Worker, `src/lib/practice.worker.ts`), une d'avance
+  par niveau ; rien n'est envoyé au serveur. Partie en cours et meilleur temps
+  gardés par niveau en `localStorage`.
+- Face-à-face : victoires, défaites, égalités et écart moyen avec chaque ami, sur
+  les grilles finies par les deux (liste d'amis et statistiques). Les
+  statistiques montrent la médiane plutôt que la moyenne (une grille oubliée
+  ouverte des heures ne fausse pas tout).
+- Image du résultat : carte 1080 × 1080 dessinée sur un canvas (numéro, date,
+  niveau, temps, rang, pénalités ; pas la grille), partagée comme fichier sur
+  téléphone ou téléchargée sur ordinateur ; préparée d'avance pour que le
+  partage suive le toucher.
 - Appli installable : `public/manifest.webmanifest`, icônes, et `public/sw.js`
   (page en réseau d'abord, fichiers `/assets/` à empreinte en cache, jamais
   l'API ; les anciens fichiers sont retirés à chaque nouvelle version).

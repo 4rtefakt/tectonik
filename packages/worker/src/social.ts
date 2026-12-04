@@ -11,6 +11,7 @@ import {
   type SeasonResponse,
 } from "@tectonik/shared";
 import { error, json, type Env } from "./http.js";
+import { headToHead } from "./h2h.js";
 import type { Player } from "./players.js";
 
 /** Mon cercle : moi et les joueurs que j'ai ajoutés. Aucune route ne liste les autres joueurs. */
@@ -69,23 +70,30 @@ export async function season(env: Env, me: Player, day: string): Promise<Respons
 }
 
 interface FriendRow {
+  id: number;
   pseudo: string;
   friend_code: string;
   created_at: number;
   mutual: number;
 }
 
-const toFriend = (r: FriendRow): Friend => ({ pseudo: r.pseudo, friendCode: r.friend_code, addedAt: r.created_at, mutual: r.mutual === 1 });
+const toFriend = (r: FriendRow, h2h: Map<number, Friend["h2h"]> = new Map()): Friend => ({
+  pseudo: r.pseudo,
+  friendCode: r.friend_code,
+  addedAt: r.created_at,
+  mutual: r.mutual === 1,
+  h2h: h2h.get(r.id) ?? null,
+});
 
-const FRIEND_SELECT = `SELECT p.pseudo, p.friend_code, f.created_at,
+const FRIEND_SELECT = `SELECT p.id, p.pseudo, p.friend_code, f.created_at,
          EXISTS (SELECT 1 FROM friendships r WHERE r.player_id = p.id AND r.friend_id = ?1) AS mutual
     FROM friendships f
     JOIN players p ON p.id = f.friend_id
    WHERE f.player_id = ?1`;
 
 export async function listFriends(env: Env, me: Player): Promise<Response> {
-  const { results } = await env.DB.prepare(`${FRIEND_SELECT} ORDER BY p.pseudo COLLATE NOCASE`).bind(me.id).all<FriendRow>();
-  return json(env, { friends: results.map(toFriend) } satisfies FriendsResponse);
+  const [{ results }, h2h] = await Promise.all([env.DB.prepare(`${FRIEND_SELECT} ORDER BY p.pseudo COLLATE NOCASE`).bind(me.id).all<FriendRow>(), headToHead(env, me.id)]);
+  return json(env, { friends: results.map((r) => toFriend(r, h2h)) } satisfies FriendsResponse);
 }
 
 export async function addFriend(env: Env, me: Player, rawCode: string): Promise<Response> {

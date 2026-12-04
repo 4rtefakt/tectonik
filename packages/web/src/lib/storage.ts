@@ -29,6 +29,13 @@ export function getSecret(): string | null {
 export function setSecret(secret: string) {
   safeSet(KEY_SECRET, secret);
 }
+export function removeSecret() {
+  try {
+    localStorage.removeItem(KEY_SECRET);
+  } catch {
+    /* mode privé */
+  }
+}
 
 /** Vérification automatique des conflits et des chiffres faux (désactivée par défaut). */
 export function getCheck(): boolean {
@@ -145,6 +152,43 @@ export function getProgress(day: string, cells: number): Progress | null {
   }
 }
 
+export function clearProgress(key: string) {
+  try {
+    localStorage.removeItem(progressKey(key));
+  } catch {
+    /* mode privé */
+  }
+}
+
 export function setProgress(day: string, p: Progress) {
   safeSet(progressKey(day), JSON.stringify({ ...p, history: p.history.map(encode), future: p.future.map(encode) }));
+}
+
+/** Entraînement : grille en cours par niveau (et son score une fois finie), meilleur temps par niveau. */
+export interface PracticeState {
+  id: string;
+  puzzle: { width: number; height: number; regions: string; grid: string; solution: string };
+  startedAt: number;
+  solved?: { timeMs: number; mistakes: number; wrong: number; hints: number; finishedAt: number };
+}
+const practiceKey = (level: string) => `tectonik:practice:${level}`;
+const practiceBestKey = (level: string) => `tectonik:practiceBest:${level}`;
+
+export function getPractice(level: string): PracticeState | null {
+  try {
+    const p = JSON.parse(safeGet(practiceKey(level)) ?? "null") as PracticeState | null;
+    return p && typeof p.id === "string" && p.puzzle && typeof p.startedAt === "number" ? p : null;
+  } catch {
+    return null;
+  }
+}
+export function setPractice(level: string, p: PracticeState) {
+  safeSet(practiceKey(level), JSON.stringify(p));
+}
+export function getPracticeBest(level: string): number | null {
+  const v = Number(safeGet(practiceBestKey(level)));
+  return v > 0 ? v : null;
+}
+export function setPracticeBest(level: string, ms: number) {
+  safeSet(practiceBestKey(level), String(ms));
 }

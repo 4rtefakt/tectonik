@@ -12,7 +12,7 @@ import type {
   StatsResponse,
   StartResponse,
 } from "@tectonik/shared";
-import { getSecret, setSecret } from "./storage.js";
+import { getSecret, removeSecret, setSecret } from "./storage.js";
 
 export const API_BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, "") ?? "";
 
@@ -34,6 +34,12 @@ export function currentSecret(): string | null {
 export function adoptSecret(secret: string) {
   token = secret;
   setSecret(secret);
+}
+
+/** Secret refusé par le serveur (profil retiré) : on repart sans profil. */
+export function forgetSecret() {
+  token = null;
+  removeSecret();
 }
 
 async function call<T>(method: string, path: string, body?: unknown, auth: string | null = token): Promise<T> {

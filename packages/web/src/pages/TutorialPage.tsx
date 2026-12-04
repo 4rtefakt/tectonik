@@ -138,9 +138,14 @@ function Tutorial({ onRestart }: { onRestart: () => void }) {
         )}
         <div className="row wrap">
           {complete && (
-            <Link href="/" className="button primary">
-              {t.tutorialPlay}
-            </Link>
+            <>
+              <Link href="/" className="button primary">
+                {t.tutorialPlay}
+              </Link>
+              <Link href="/practice/easy" className="button">
+                {t.practiceCta(t.difficulty.easy.toLowerCase())}
+              </Link>
+            </>
           )}
           <Link href="/techniques" className="button">
             {t.techniques}

@@ -96,6 +96,8 @@ export const fr = {
   challengeText: (n: number, time: string) => `Tectonik n° ${n} : ${time}. Tu fais mieux ?`,
   challengeOpen: (n: number) => `Tectonik n° ${n} : on fait la course sur cette grille ?`,
   shareResult: "Partager mon temps",
+  shareImage: "Image",
+  imageSaved: "Image enregistrée",
   resultText: (n: number, date: string, time: string, diff: string) => `Tectonik n° ${n} (${date}, ${diff}) : ${time}`,
   linkCopied: "Lien copié dans le presse-papiers",
 
@@ -149,6 +151,15 @@ export const fr = {
   notMutual: "ne t'a pas encore ajouté·e",
   remove: "Retirer",
   removeConfirm: (name: string) => `Retirer ${name} de tes amis ?`,
+
+  // Sans profil (avant le premier geste)
+  boardGuest: "Ton classement et celui de tes amis s'afficheront ici dès que tu joues.",
+  duelAnonTitle: "Un défi t'attend",
+  duelAnon: "Un ami te défie sur cette grille : même grille, meilleur temps.",
+  duelAccept: "Relever le défi",
+  inviteAnon: "Un joueur t'invite à comparer vos temps sur Tectonik.",
+  inviteAccept: "Accepter l'invitation",
+  showMyCode: "Afficher mon code",
 
   // Ajout par lien
   addTitle: "Nouvel ami",
@@ -264,8 +275,13 @@ export const fr = {
   colSolved: "Finies",
   colBest: "Record",
   colAvg: "Moyenne",
+  colMedian: "Médiane",
+  h2hTitle: "Face à face",
+  h2hRecord: (w: number, l: number, ties: number) => `${w} – ${l}${ties ? ` · ${ties} ${plural(ties, "égalité", "égalités")}` : ""}`,
+  h2hGap: (time: string, ahead: boolean) => (ahead ? `${time} d'avance en moyenne` : `${time} de retard en moyenne`),
+  h2hNote: "Tes victoires – tes défaites, sur les grilles que vous avez finies tous les deux.",
   colFriends: "Amis",
-  statsFriendsNote: "Amis : moyenne des joueurs que tu as ajoutés, à ce niveau.",
+  statsFriendsNote: "Médiane : la moitié de tes grilles vont plus vite, et une grille oubliée ouverte ne fausse pas tout. Amis : médiane des joueurs que tu as ajoutés, à ce niveau.",
   statsRecent: "Dernières grilles",
   rankOf: (rank: number, of: number) => (of > 1 ? `${rank === 1 ? "1er" : `${rank}e`} sur ${of}` : "seul·e"),
   statsEmpty: "Finis ta première grille pour voir tes statistiques.",
@@ -277,6 +293,18 @@ export const fr = {
   calendarNext: "Mois suivant",
   calendarLegend: "Le trait en haut de chaque jour donne le niveau. Temps : grille finie ; … : commencée.",
   allDays: "Tout",
+
+  // Entraînement
+  practice: "Entraînement",
+  practiceTitle: "Entraînement",
+  practiceIntro: "Des grilles en plus, autant que tu veux, au niveau de ton choix. Rien n'est compté : ni classement ni saison. Les indices coûtent leur temps comme d'habitude.",
+  practiceNew: "Nouvelle grille",
+  practiceSkip: "Passer à une autre grille",
+  practiceGenerating: "Grille en préparation…",
+  practiceFailed: "Impossible de préparer une grille.",
+  practiceBest: (time: string) => `Ton meilleur temps à ce niveau : ${time}.`,
+  practiceRecord: "Nouveau record à ce niveau !",
+  practiceCta: (level: string) => `S'entraîner (${level})`,
 
   // Installation
   installTitle: "Installer l'appli",

@@ -97,6 +97,8 @@ export const en: Strings = {
   challengeText: (n: number, time: string) => `Tectonik #${n}: ${time}. Can you beat it?`,
   challengeOpen: (n: number) => `Tectonik #${n}: race me on this puzzle?`,
   shareResult: "Share my time",
+  shareImage: "Image",
+  imageSaved: "Image saved",
   resultText: (n: number, date: string, time: string, diff: string) => `Tectonik #${n} (${date}, ${diff}): ${time}`,
   linkCopied: "Link copied to clipboard",
 
@@ -146,6 +148,14 @@ export const en: Strings = {
   notMutual: "hasn't added you yet",
   remove: "Remove",
   removeConfirm: (name: string) => `Remove ${name} from your friends?`,
+
+  boardGuest: "Your and your friends' leaderboard will show up here once you play.",
+  duelAnonTitle: "A challenge awaits",
+  duelAnon: "A friend challenges you on this puzzle: same grid, best time wins.",
+  duelAccept: "Take the challenge",
+  inviteAnon: "A player invites you to compare times on Tectonik.",
+  inviteAccept: "Accept the invitation",
+  showMyCode: "Show my code",
 
   addTitle: "New friend",
   addDone: (name: string) => `${name} is in your list: their time now shows on your board.`,
@@ -259,8 +269,13 @@ export const en: Strings = {
   colSolved: "Solved",
   colBest: "Best",
   colAvg: "Average",
+  colMedian: "Median",
+  h2hTitle: "Head to head",
+  h2hRecord: (w: number, l: number, ties: number) => `${w} – ${l}${ties ? ` · ${ties} ${plural(ties, "tie", "ties")}` : ""}`,
+  h2hGap: (time: string, ahead: boolean) => (ahead ? `${time} ahead on average` : `${time} behind on average`),
+  h2hNote: "Your wins – your losses, on the puzzles you both finished.",
   colFriends: "Friends",
-  statsFriendsNote: "Friends: average of the players you added, at that level.",
+  statsFriendsNote: "Median: half your puzzles go faster, and a puzzle left open for hours doesn't skew it. Friends: median of the players you added, at that level.",
   statsRecent: "Recent puzzles",
   rankOf: (rank: number, of: number) => (of > 1 ? `${ordinal(rank)} of ${of}` : "solo"),
   statsEmpty: "Solve your first puzzle to see your stats.",
@@ -272,6 +287,18 @@ export const en: Strings = {
   calendarNext: "Next month",
   calendarLegend: "The bar on top of each day shows the level. Time: solved; …: started.",
   allDays: "All",
+
+  // Practice
+  practice: "Practice",
+  practiceTitle: "Practice",
+  practiceIntro: "Extra puzzles, as many as you like, at the level you pick. Nothing counts: no leaderboard, no season. Hints cost their time as usual.",
+  practiceNew: "New puzzle",
+  practiceSkip: "Skip to another puzzle",
+  practiceGenerating: "Preparing a puzzle…",
+  practiceFailed: "Couldn't prepare a puzzle.",
+  practiceBest: (time: string) => `Your best time at this level: ${time}.`,
+  practiceRecord: "New record at this level!",
+  practiceCta: (level: string) => `Practice (${level})`,
 
   // Install
   installTitle: "Install the app",
