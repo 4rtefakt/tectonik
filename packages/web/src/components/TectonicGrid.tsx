@@ -19,6 +19,14 @@ interface Props {
   bigNotes?: boolean;
   /** zones teintées comme dans les magazines (réglage) */
   tints?: boolean;
+  /** chiffre à surligner partout (sinon celui de la case choisie) */
+  highlight?: number;
+  /** indice ou exemple : cases marquées et cases de l'explication */
+  marks?: { targets: number[]; area: number[] } | null;
+  /** candidats barrés (éliminés), par case */
+  struck?: Record<number, number[]>;
+  /** côté maximal de la grille en pixels (480 par défaut) */
+  maxSize?: number;
 }
 
 const NOTE_POS = [1, 2, 3, 4, 5];
@@ -35,20 +43,20 @@ function regionPath(g: Geometry): string {
   return d;
 }
 
-export function TectonicGrid({ width, height, regions, givens, values, notes, selected, conflicts, onSelect, solved, bigNotes, tints = true }: Props) {
+export function TectonicGrid({ width, height, regions, givens, values, notes, selected, conflicts, onSelect, solved, bigNotes, tints = true, highlight, marks, struck, maxSize }: Props) {
   const t = useT();
   const g = useMemo(() => (regions ? geometry({ width, height, regions }) : null), [width, height, regions]);
   const colors = useMemo(() => (g ? regionColors(g) : null), [g]);
   const path = useMemo(() => (g ? regionPath(g) : ""), [g]);
   const hidden = !g;
   const sel = selected ?? -1;
-  const selValue = sel >= 0 ? values[sel]! : 0;
+  const selValue = highlight ?? (sel >= 0 ? values[sel]! : 0);
   const cls = ["tecto", solved ? "solved" : "", hidden ? "hidden" : "", bigNotes ? "big-notes" : "", tints && !hidden ? "tinted" : "", onSelect ? "interactive" : ""]
     .filter(Boolean)
     .join(" ");
 
   return (
-    <div className={cls} style={{ "--w": width, "--h": height } as CSSProperties}>
+    <div className={cls} style={{ "--w": width, "--h": height, ...(maxSize ? { "--avail": `min(calc(100vw - 4rem), ${maxSize}px)` } : {}) } as CSSProperties}>
       <div className="t-cells" role="grid" aria-label={t.gridLabel} aria-readonly={!onSelect || undefined} id="grid" tabIndex={-1}>
         {Array.from({ length: height }, (_, r) => (
           <div className="t-row" role="row" key={r}>
@@ -66,6 +74,7 @@ export function TectonicGrid({ width, height, regions, givens, values, notes, se
                 i === sel ? "selected" : related ? "related" : "",
                 same ? "same" : "",
                 bad ? "conflict" : "",
+                marks?.targets.includes(i) ? "hint-target" : marks?.area.includes(i) ? "hint-area" : "",
               ]
                 .filter(Boolean)
                 .join(" ");
@@ -91,7 +100,7 @@ export function TectonicGrid({ width, height, regions, givens, values, notes, se
                   ) : nd.length ? (
                     <span className="t-notes" aria-hidden>
                       {NOTE_POS.map((d) => (
-                        <span key={d} className={d === selValue ? "hl" : ""}>
+                        <span key={d} className={struck?.[i]?.includes(d) ? "struck" : d === selValue ? "hl" : ""}>
                           {nd.includes(d) ? d : ""}
                         </span>
                       ))}

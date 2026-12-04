@@ -1,13 +1,14 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { isSecret, MAX_PSEUDO_LENGTH, sanitizePseudo } from "@tectonik/shared";
 import { useT } from "../i18n/index.js";
 import { adoptSecret, api, ApiError, currentSecret, links } from "../lib/api.js";
 import { copyText } from "../lib/share.js";
-import { getBigNotes, getCheck, getTints, setBigNotes, setCheck, setTints } from "../lib/storage.js";
+import { getBigNotes, getCheck, getDigitFirst, getTints, getZoneKeypad, setBigNotes, setCheck, setDigitFirst, setTints, setZoneKeypad } from "../lib/storage.js";
 import { useIdentity } from "../hooks/useIdentity.js";
 import { LangToggle, ThemeToggle } from "../components/ThemeToggle.js";
 import { QrCode } from "../components/QrCode.js";
 import { Link } from "../components/Link.js";
+import { installState, onInstallChange, promptInstall, type InstallState } from "../lib/install.js";
 
 /** Code de transfert collé tel quel ou sous forme de lien …/restore#code. */
 export function extractSecret(raw: string): string | null {
@@ -24,12 +25,16 @@ export function SettingsPage() {
   const [check, setCheckState] = useState(getCheck);
   const [bigNotes, setBigNotesState] = useState(() => getBigNotes(profile.pseudo));
   const [tints, setTintsState] = useState(getTints);
+  const [digitFirst, setDigitFirstState] = useState(getDigitFirst);
+  const [zoneKeypad, setZoneKeypadState] = useState(getZoneKeypad);
   const [showSecret, setShowSecret] = useState(false);
   const [copied, setCopied] = useState(false);
   const [restore, setRestore] = useState("");
   const [restoreMsg, setRestoreMsg] = useState<{ text: string; error: boolean } | null>(null);
 
   const secret = currentSecret() ?? "";
+  const [install, setInstall] = useState<InstallState>(installState);
+  useEffect(() => onInstallChange(() => setInstall(installState())), []);
 
   const savePseudo = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -148,6 +153,72 @@ export function SettingsPage() {
             <span className="muted small">{t.tintsHint}</span>
           </span>
         </label>
+      </section>
+
+      <section className="card" aria-labelledby="learn-title">
+        <h2 id="learn-title">{t.techniques}</h2>
+        <p className="muted small">{t.levelIntro.easy} {t.levelIntro.medium} {t.levelIntro.hard} {t.levelIntro.expert}</p>
+        <div className="row wrap">
+          <Link href="/techniques" className="button">
+            {t.techniques}
+          </Link>
+          <Link href="/tutorial" className="button">
+            {t.tutorial}
+          </Link>
+        </div>
+      </section>
+
+      <section className="card" aria-labelledby="install-title">
+        <h2 id="install-title">{t.installTitle}</h2>
+        {install === "installed" ? (
+          <p className="ok">{t.installDone}</p>
+        ) : (
+          <>
+            <p className="muted small">{t.installHint}</p>
+            {install === "prompt" ? (
+              <div className="row">
+                <button type="button" className="primary" onClick={() => void promptInstall().then(() => setInstall(installState()))}>
+                  {t.installButton}
+                </button>
+              </div>
+            ) : (
+              <p className="small">{install === "ios" ? t.installIos : t.installOther}</p>
+            )}
+          </>
+        )}
+      </section>
+
+      <section className="card" aria-labelledby="input-title">
+        <h2 id="input-title">{t.inputTitle}</h2>
+        <label className="switch">
+          <input
+            type="checkbox"
+            checked={digitFirst}
+            onChange={(e) => {
+              setDigitFirstState(e.target.checked);
+              setDigitFirst(e.target.checked);
+            }}
+          />
+          <span>
+            <strong>{t.digitFirst}</strong>
+            <span className="muted small">{t.digitFirstHint}</span>
+          </span>
+        </label>
+        <label className="switch">
+          <input
+            type="checkbox"
+            checked={zoneKeypad}
+            onChange={(e) => {
+              setZoneKeypadState(e.target.checked);
+              setZoneKeypad(e.target.checked);
+            }}
+          />
+          <span>
+            <strong>{t.zoneKeypad}</strong>
+            <span className="muted small">{t.zoneKeypadHint}</span>
+          </span>
+        </label>
+        <p className="muted small">{t.longPressHint}</p>
       </section>
 
       <section className="card" aria-labelledby="transfer-title">

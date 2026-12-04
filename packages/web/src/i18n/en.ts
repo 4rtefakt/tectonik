@@ -2,6 +2,7 @@ import type { Difficulty } from "@tectonik/shared";
 import type { Strings } from "./fr.js";
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
+const list = (ds: number[]) => (ds.length < 2 ? ds.join("") : `${ds.slice(0, -1).join(", ")} and ${ds.at(-1)}`);
 const ordinal = (n: number) => {
   const s = n % 100 >= 11 && n % 100 <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10] ?? "th";
   return `${n}${s}`;
@@ -58,6 +59,27 @@ export const en: Strings = {
   notesOn: "Notes on",
   check: "Auto-check",
   checkHint: "Flags mistakes as you play: +10 s per clash, +30 s per wrong digit.",
+  hint: "Hint",
+  hintCost: "A hint costs 60 s; asking for the same hint again is free.",
+  hintWrong: (d: number) => `This ${d} is not the right digit.`,
+  hintReveal: (d: number) => `No simple deduction from here: the marked cell is a ${d}.`,
+  hintHidden: (d: number) => `In the highlighted zone, the ${d} has only one possible place left: the marked cell.`,
+  hintNaked: (d: number, n: number) =>
+    n === 1 ? "A one-cell zone always holds a 1." : `The marked cell can only be ${d}: the other digits from 1 to ${n} are already in its zone or in a cell touching it (highlighted).`,
+  hintBefore: (step: string) => `A finer step comes first. ${step}`,
+  hintSteps: {
+    pointing: ([d]: number[]) => `Pointing digit: in its zone, the ${d} can only go in the highlighted cells, so a cell touching all of them can't be ${d}.`,
+    nakedPair: (ds: number[]) => `Pair: the two highlighted cells see each other and can only hold ${list(ds)}, so a cell that sees both has neither.`,
+    hiddenPair: (ds: number[]) => `Hidden pair: in their zone, ${list(ds)} can only go in the two highlighted cells, which therefore hold nothing else.`,
+    nakedTriple: (ds: number[]) => `Triple: the three highlighted cells see each other and can only hold ${list(ds)}, so a cell that sees all three has none of them.`,
+    hiddenTriple: (ds: number[]) => `Hidden triple: in their zone, ${list(ds)} can only go in the three highlighted cells, which therefore hold nothing else.`,
+    contradiction: ([d]: number[]) => `Hypothesis: if the highlighted cell were a ${d}, you would soon hit a dead end, so it isn't a ${d}.`,
+  } as Record<string, (digits: number[]) => string>,
+  hintThen: "Then:",
+  hintPlace: (d: number) => `Place the ${d}`,
+  hintErase: "Erase",
+  hintClose: "OK",
+  hintsCount: (n: number) => `${n} ${plural(n, "hint", "hints")}`,
   timer: "Timer",
   mistakes: (n: number) => `${n} ${plural(n, "mistake", "mistakes")}`,
   penalty: (ms: number) => `+${ms / 1000} s`,
@@ -68,7 +90,8 @@ export const en: Strings = {
 
   solvedTitle: "Solved!",
   yourTime: "Your time",
-  withPenalty: (ms: number, n: number) => `including ${ms / 1000} s penalty (${n} ${plural(n, "mistake", "mistakes")})`,
+  withPenalty: (ms: number, errors: number, hints: number) =>
+    `including ${ms / 1000} s penalty (${[errors ? `${errors} ${plural(errors, "mistake", "mistakes")}` : "", hints ? `${hints} ${plural(hints, "hint", "hints")}` : ""].filter(Boolean).join(", ")})`,
   rankAmong: (rank: number, n: number) => (n <= 1 ? "Add friends to compare times." : `${ordinal(rank)} of ${n}`),
   challenge: "Challenge a friend",
   challengeText: (n: number, time: string) => `Tectonik #${n}: ${time}. Can you beat it?`,
@@ -84,6 +107,7 @@ export const en: Strings = {
   waiting: "Not finished yet:",
   inProgress: "playing",
   mistakesShort: (n: number) => `${n} err.`,
+  hintsShort: (n: number) => `${n} hint${n === 1 ? "" : "s"}`,
 
   season: "This week's season",
   seasonHint: "Each day: 3 points for the fastest, 2 for second, 1 for everyone who finishes.",
@@ -144,6 +168,12 @@ export const en: Strings = {
   bigNotesHint: "Larger, easier-to-read notes in the grid.",
   tints: "Coloured zones",
   tintsHint: "Tints the zones in pastel colours, like in puzzle magazines. Without, only the bold lines separate them.",
+  digitFirst: "Digit first",
+  digitFirstHint: "Pick a digit on the pad, then tap the cells to put it in (tap a placed digit again to clear it). Faster on a phone.",
+  zoneKeypad: "Zone-aware pad",
+  zoneKeypadHint: "Dims the digits already placed in the selected cell's zone.",
+  inputTitle: "Input",
+  longPressHint: "Tip: long-press a digit on the pad to write a note.",
   transfer: "Switch device",
   transferIntro: "No account: your profile lives in this secret code. Keep it to get your profile back on another device or after clearing your browser.",
   showCode: "Show my transfer code",
@@ -161,6 +191,95 @@ export const en: Strings = {
   restoreDone: (name: string) => `Profile “${name}” restored.`,
   restoreTitle: "Restore profile",
   confirm: "Confirm",
+
+  // Navigation
+  stats: "Stats",
+  techniques: "Techniques",
+  calendar: "Calendar",
+  tutorial: "Tutorial",
+
+  // Techniques
+  techniquesTitle: "Techniques",
+  techniquesIntro: "Every puzzle can be solved without guessing. These are the deductions each level needs; a level also uses those of the levels before it. The examples come from real puzzles, at the moment the technique is needed.",
+  candidatesNote: "Small digits are candidates: what is still possible in each cell. Highlighted cells carry the reasoning, the outlined cell is the one that moves forward, and struck candidates are eliminated.",
+  levelIntro: {
+    easy: "Monday and Tuesday, 7 × 7: singles are enough.",
+    medium: "Wednesday and Thursday, 8 × 8: you also need pointing.",
+    hard: "Friday and Saturday, 9 × 9: pairs and triples.",
+    expert: "Sunday, 9 × 9: one hypothesis, checked with the earlier techniques.",
+  } as Record<Difficulty, string>,
+  techniqueName: {
+    hiddenSingle: "Hidden single",
+    nakedSingle: "Naked single",
+    pointing: "Pointing digit",
+    nakedPair: "Pair",
+    hiddenPair: "Hidden pair",
+    nakedTriple: "Triple",
+    contradiction: "Hypothesis",
+  } as Record<string, string>,
+  techniqueRule: {
+    hiddenSingle: "In a zone, a missing digit that has only one possible cell left goes there.",
+    nakedSingle: "A cell where every digit but one is ruled out (already in its zone, or in a cell touching it) takes the one left.",
+    pointing: "If, in a zone, every possible place for a digit touches the same cell outside the zone, that cell can't hold the digit.",
+    nakedPair: "Two cells that see each other (same zone or touching) and have the same two candidates share those two digits: any cell that sees both loses them.",
+    hiddenPair: "If two digits of a zone have the same two possible places only, those two cells have no other candidate. (A \"hidden triple\" always comes down to a pair on the zone's remaining cells.)",
+    nakedTriple: "Same idea with three cells that all see each other and only have three candidates between them: a cell that sees all three loses those digits.",
+    contradiction: "When nothing else moves: assume a digit in a cell and apply the earlier techniques. If you hit a dead end (a cell with no candidate, a digit with no place in its zone), that digit is ruled out.",
+  } as Record<string, string>,
+  example: "Example:",
+
+  // Tutorial
+  tutorialTitle: "Tutorial",
+  tutorialIntro: "A small grid to learn the two rules. No clock, nothing counts.",
+  tutorialRule1: "Rule 1, zones: a zone of n cells holds the digits 1 to n, once each. So a 2-cell zone has a 1 and a 2.",
+  tutorialRule2: "Rule 2, neighbours: two cells that touch, even at a corner, never hold the same digit.",
+  tutorialStep: (n: number) => `Step ${n} of 2`,
+  tutorialAct: (d: number) => `Tap the marked cell, then ${d} on the pad.`,
+  tutorialFree: "Well done! Now finish the grid. The Hint button helps if you get stuck (it's free here).",
+  tutorialWrong: "Not quite: that digit isn't the right one. Erase it and look at the two rules again.",
+  tutorialDone: "Bravo, grid solved: you know the rules!",
+  tutorialPlay: "Play today's puzzle",
+  tutorialRestart: "Start over",
+  tutorialPrompt: "First time? The tutorial takes a minute.",
+  tutorialOpen: "Open the tutorial",
+  later: "Later",
+
+  // Stats
+  statsTitle: "Your stats",
+  statsIntro: "Totals and times, no streaks to keep.",
+  statSolved: "Puzzles solved",
+  statStarted: "Started",
+  statTotal: "Total time",
+  statClean: "No help",
+  statCleanHint: "no flagged mistake, no hint",
+  statWins: "First",
+  statWinsHint: "in your circle, with at least two",
+  statsByLevel: "By level",
+  colLevel: "Level",
+  colSolved: "Solved",
+  colBest: "Best",
+  colAvg: "Average",
+  colFriends: "Friends",
+  statsFriendsNote: "Friends: average of the players you added, at that level.",
+  statsRecent: "Recent puzzles",
+  rankOf: (rank: number, of: number) => (of > 1 ? `${ordinal(rank)} of ${of}` : "solo"),
+  statsEmpty: "Solve your first puzzle to see your stats.",
+
+  // Calendar
+  calendarTitle: "Calendar",
+  calendarMonthDone: (done: number, total: number) => `${done} of ${total} solved`,
+  calendarPrev: "Previous month",
+  calendarNext: "Next month",
+  calendarLegend: "The bar on top of each day shows the level. Time: solved; …: started.",
+  allDays: "All",
+
+  // Install
+  installTitle: "Install the app",
+  installHint: "Add Tectonik to your home screen: it opens full screen, like an app, and the grid gets more room.",
+  installButton: "Install",
+  installIos: "On iPhone or iPad: Safari's Share button, then \"Add to Home Screen\".",
+  installOther: "In the browser menu: \"Install app\" or \"Add to Home screen\".",
+  installDone: "Tectonik is installed on this device.",
 
   helpTitle: "How to play",
   helpRules: "The grid is split into zones outlined in bold. A two-cell zone holds the digits 1 and 2, a three-cell zone 1, 2 and 3, and so on up to five.",

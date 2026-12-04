@@ -4,7 +4,7 @@ import { useT } from "../i18n/index.js";
 import { api, ApiError, links } from "../lib/api.js";
 import { formatDay, formatShortDay, formatTime } from "../lib/format.js";
 import { shareOrCopy } from "../lib/share.js";
-import { getProgress, getTints } from "../lib/storage.js";
+import { getProgress, getTints, getTutorialDone, setTutorialDone } from "../lib/storage.js";
 import { useApi } from "../hooks/useApi.js";
 import { useIdentity } from "../hooks/useIdentity.js";
 import { Archive } from "../components/Archive.js";
@@ -12,6 +12,7 @@ import { Board } from "../components/Board.js";
 import { Game } from "../components/Game.js";
 import { Season } from "../components/Season.js";
 import { TectonicGrid } from "../components/TectonicGrid.js";
+import { Link } from "../components/Link.js";
 import { ShareIcon, SwordsIcon } from "../components/Icons.js";
 
 export function DayPage({ day: dayParam, duel }: { day?: string; duel?: string }) {
@@ -52,6 +53,7 @@ function PuzzleArea({ day, today, duel, onProgress }: { day: string; today: stri
   const [solved, setSolved] = useState<{ score: Score; values: number[] } | null>(null);
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState(false);
+  const [tutorialSeen, setTutorialSeen] = useState(getTutorialDone);
 
   const reloadBoard = board.reload;
   const reloadSeason = season.reload;
@@ -149,6 +151,26 @@ function PuzzleArea({ day, today, duel, onProgress }: { day: string; today: stri
               {t.networkError}
             </p>
           )}
+          {!tutorialSeen && (
+            <div className="tutorial-prompt">
+              <p className="small">{t.tutorialPrompt}</p>
+              <div className="row wrap">
+                <Link href="/tutorial" className="button">
+                  {t.tutorialOpen}
+                </Link>
+                <button
+                  type="button"
+                  className="subtle"
+                  onClick={() => {
+                    setTutorialDone();
+                    setTutorialSeen(true);
+                  }}
+                >
+                  {t.later}
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     );
@@ -235,7 +257,9 @@ function Result({ day, difficulty, score, fresh, board }: { day: string; difficu
       {fresh && <h2>{t.solvedTitle}</h2>}
       <p className="result-label muted">{t.yourTime}</p>
       <p className="result-time">{time}</p>
-      {score.mistakes + score.wrong > 0 && <p className="muted small">{t.withPenalty(penaltyMs(score.mistakes, score.wrong), score.mistakes + score.wrong)}</p>}
+      {score.mistakes + score.wrong + (score.hints ?? 0) > 0 && (
+        <p className="muted small">{t.withPenalty(penaltyMs(score.mistakes, score.wrong, score.hints ?? 0), score.mistakes + score.wrong, score.hints ?? 0)}</p>
+      )}
       {me && board && <p className="result-rank">{t.rankAmong(me.rank, board.entries.length)}</p>}
       <div className="result-actions">
         <button type="button" className="primary icon-btn" onClick={() => void share(t.challengeText(n, time), links.duel(day, profile.friendCode))}>

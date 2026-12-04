@@ -2,6 +2,9 @@ const KEY_SECRET = "tectonik:secret";
 const KEY_CHECK = "tectonik:check";
 const KEY_BIG_NOTES = "tectonik:bigNotes";
 const KEY_TINTS = "tectonik:tints";
+const KEY_DIGIT_FIRST = "tectonik:digitFirst";
+const KEY_ZONE_KEYPAD = "tectonik:zoneKeypad";
+const KEY_TUTORIAL = "tectonik:tutorial";
 const progressKey = (day: string) => `tectonik:progress:${day}`;
 
 function safeGet(key: string): string | null {
@@ -57,6 +60,30 @@ export function setTints(on: boolean) {
   safeSet(KEY_TINTS, on ? "1" : "0");
 }
 
+/** Saisie « chiffre d'abord » : on choisit un chiffre au pavé puis on touche les cases (désactivée par défaut). */
+export function getDigitFirst(): boolean {
+  return safeGet(KEY_DIGIT_FIRST) === "1";
+}
+export function setDigitFirst(on: boolean) {
+  safeSet(KEY_DIGIT_FIRST, on ? "1" : "0");
+}
+
+/** Pavé qui estompe les chiffres déjà posés dans la zone de la case choisie (activé par défaut). */
+export function getZoneKeypad(): boolean {
+  return safeGet(KEY_ZONE_KEYPAD) !== "0";
+}
+export function setZoneKeypad(on: boolean) {
+  safeSet(KEY_ZONE_KEYPAD, on ? "1" : "0");
+}
+
+/** Tutoriel terminé ou écarté sur cet appareil. */
+export function getTutorialDone(): boolean {
+  return safeGet(KEY_TUTORIAL) === "1";
+}
+export function setTutorialDone() {
+  safeSet(KEY_TUTORIAL, "1");
+}
+
 /** Un état de la grille, pour annuler et rétablir. */
 export interface Snapshot {
   values: number[];
@@ -71,6 +98,9 @@ export interface Progress {
   wrong: number;
   /** erreurs déjà comptées, « case:chiffre » (une même erreur ne compte qu'une fois) */
   flagged: string[];
+  /** indices demandés (+60 s chacun) et leurs clés (un même indice redemandé ne compte qu'une fois) */
+  hints: number;
+  hinted: string[];
   /** pour annuler et rétablir même en reprenant la partie un autre jour */
   history: Snapshot[];
   future: Snapshot[];
@@ -105,6 +135,8 @@ export function getProgress(day: string, cells: number): Progress | null {
       mistakes: Number(p.mistakes) || 0,
       wrong: Number(p.wrong) || 0,
       flagged: Array.isArray(p.flagged) ? p.flagged.map(String) : [],
+      hints: Number(p.hints) || 0,
+      hinted: Array.isArray(p.hinted) ? p.hinted.map(String) : [],
       history: decodeAll(p.history, cells),
       future: decodeAll(p.future, cells),
     };

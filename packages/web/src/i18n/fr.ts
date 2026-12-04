@@ -1,6 +1,7 @@
 import type { Difficulty } from "@tectonik/shared";
 
 const plural = (n: number, one: string, many: string) => (n > 1 ? many : one);
+const list = (ds: number[]) => (ds.length < 2 ? ds.join("") : `${ds.slice(0, -1).join(", ")} et ${ds.at(-1)}`);
 
 export const fr = {
   locale: "fr-FR",
@@ -56,6 +57,27 @@ export const fr = {
   notesOn: "Notes activées",
   check: "Vérif. auto",
   checkHint: "Signale les erreurs au fil de la partie : +10 s par conflit, +30 s par chiffre faux.",
+  hint: "Indice",
+  hintCost: "Un indice coûte 60 s ; le même indice redemandé ne compte qu'une fois.",
+  hintWrong: (d: number) => `Ce ${d} n'est pas le bon chiffre.`,
+  hintReveal: (d: number) => `Pas de déduction simple d'ici : la case marquée est un ${d}.`,
+  hintHidden: (d: number) => `Dans la zone surlignée, le ${d} n'a plus qu'une place possible : la case marquée.`,
+  hintNaked: (d: number, n: number) =>
+    n === 1 ? "Une zone d'une seule case contient toujours un 1." : `La case marquée ne peut être que ${d} : les autres chiffres de 1 à ${n} sont déjà dans sa zone ou dans une case qui la touche (surlignées).`,
+  hintBefore: (step: string) => `Il faut d'abord une étape plus fine. ${step}`,
+  hintSteps: {
+    pointing: ([d]: number[]) => `Chiffre pointé : dans sa zone, le ${d} ne peut aller que dans les cases surlignées ; une case qui les touche toutes ne peut donc pas être ${d}.`,
+    nakedPair: (ds: number[]) => `Paire : les deux cases surlignées se voient et ne peuvent porter que ${list(ds)} ; une case qui voit les deux n'a donc ni l'un ni l'autre.`,
+    hiddenPair: (ds: number[]) => `Paire cachée : dans leur zone, ${list(ds)} ne peuvent aller que dans les deux cases surlignées, qui ne portent donc rien d'autre.`,
+    nakedTriple: (ds: number[]) => `Triplet : les trois cases surlignées se voient et ne peuvent porter que ${list(ds)} ; une case qui les voit toutes n'en a donc aucun.`,
+    hiddenTriple: (ds: number[]) => `Triplet caché : dans leur zone, ${list(ds)} ne peuvent aller que dans les trois cases surlignées, qui ne portent donc rien d'autre.`,
+    contradiction: ([d]: number[]) => `Hypothèse : si la case surlignée était un ${d}, on arriverait vite à une impasse ; ce n'est donc pas un ${d}.`,
+  } as Record<string, (digits: number[]) => string>,
+  hintThen: "Ensuite :",
+  hintPlace: (d: number) => `Placer le ${d}`,
+  hintErase: "Effacer",
+  hintClose: "OK",
+  hintsCount: (n: number) => `${n} ${plural(n, "indice", "indices")}`,
   timer: "Chrono",
   mistakes: (n: number) => `${n} ${plural(n, "erreur", "erreurs")}`,
   penalty: (ms: number) => `+${ms / 1000} s`,
@@ -67,7 +89,8 @@ export const fr = {
   // Résultat
   solvedTitle: "Grille terminée !",
   yourTime: "Ton temps",
-  withPenalty: (ms: number, n: number) => `dont ${ms / 1000} s de pénalité (${n} ${plural(n, "erreur", "erreurs")})`,
+  withPenalty: (ms: number, errors: number, hints: number) =>
+    `dont ${ms / 1000} s de pénalité (${[errors ? `${errors} ${plural(errors, "erreur", "erreurs")}` : "", hints ? `${hints} ${plural(hints, "indice", "indices")}` : ""].filter(Boolean).join(", ")})`,
   rankAmong: (rank: number, n: number) => (n <= 1 ? "Ajoute des amis pour vous comparer." : `${rank === 1 ? "1er" : `${rank}e`} sur ${n}`),
   challenge: "Défier un ami",
   challengeText: (n: number, time: string) => `Tectonik n° ${n} : ${time}. Tu fais mieux ?`,
@@ -84,6 +107,7 @@ export const fr = {
   waiting: "Pas encore fini :",
   inProgress: "en cours",
   mistakesShort: (n: number) => `${n} err.`,
+  hintsShort: (n: number) => `${n} ind.`,
 
   // Saison
   season: "Saison de la semaine",
@@ -149,6 +173,12 @@ export const fr = {
   bigNotesHint: "Notes plus grandes et plus lisibles dans la grille.",
   tints: "Zones colorées",
   tintsHint: "Teinte les zones de couleurs pastel, comme dans les magazines. Sans, seuls les traits gras les séparent.",
+  digitFirst: "Chiffre d'abord",
+  digitFirstHint: "Choisis un chiffre au pavé, puis touche les cases où le mettre (touche à nouveau un chiffre posé pour l'effacer). Plus rapide sur téléphone.",
+  zoneKeypad: "Pavé qui suit la zone",
+  zoneKeypadHint: "Estompe au pavé les chiffres déjà posés dans la zone de la case choisie.",
+  inputTitle: "Saisie",
+  longPressHint: "Astuce : un appui long sur un chiffre du pavé écrit une note.",
   transfer: "Changer d'appareil",
   transferIntro: "Pas de compte : ton profil tient dans ce code secret. Garde-le pour retrouver ton profil sur un autre appareil ou après avoir vidé ton navigateur.",
   showCode: "Afficher mon code de transfert",
@@ -166,6 +196,95 @@ export const fr = {
   restoreDone: (name: string) => `Profil « ${name} » récupéré.`,
   restoreTitle: "Récupération de profil",
   confirm: "Confirmer",
+
+  // Navigation
+  stats: "Stats",
+  techniques: "Techniques",
+  calendar: "Calendrier",
+  tutorial: "Tutoriel",
+
+  // Techniques
+  techniquesTitle: "Les techniques",
+  techniquesIntro: "Chaque grille se résout sans deviner. Voici les déductions dont chaque niveau a besoin ; un niveau se sert aussi de celles des niveaux d'avant. Les exemples sont tirés de vraies grilles, au moment où la technique sert.",
+  candidatesNote: "Les petits chiffres sont les candidats : ce qui reste possible dans chaque case. Les cases surlignées portent le raisonnement, la case entourée est celle qui avance, et les candidats barrés sont éliminés.",
+  levelIntro: {
+    easy: "Lundi et mardi, 7 × 7 : les singletons suffisent.",
+    medium: "Mercredi et jeudi, 8 × 8 : il faut aussi pointer.",
+    hard: "Vendredi et samedi, 9 × 9 : paires et triplets.",
+    expert: "Dimanche, 9 × 9 : une hypothèse, vérifiée par les techniques précédentes.",
+  } as Record<Difficulty, string>,
+  techniqueName: {
+    hiddenSingle: "Singleton caché",
+    nakedSingle: "Singleton nu",
+    pointing: "Chiffre pointé",
+    nakedPair: "Paire",
+    hiddenPair: "Paire cachée",
+    nakedTriple: "Triplet",
+    contradiction: "Hypothèse",
+  } as Record<string, string>,
+  techniqueRule: {
+    hiddenSingle: "Dans une zone, un chiffre qui manque n'a plus qu'une case possible : il y va.",
+    nakedSingle: "Une case dont tous les chiffres sauf un sont exclus (déjà dans sa zone, ou dans une case qui la touche) prend celui qui reste.",
+    pointing: "Si, dans une zone, toutes les places possibles d'un chiffre touchent une même case hors de la zone, cette case ne peut pas avoir ce chiffre.",
+    nakedPair: "Deux cases qui se voient (même zone ou voisines) et n'ont que les deux mêmes candidats se partagent ces deux chiffres : toute case qui voit les deux les perd.",
+    hiddenPair: "Si deux chiffres d'une zone n'ont que les deux mêmes places possibles, ces deux cases n'ont pas d'autre candidat. (Un « triplet caché » revient toujours à une paire sur les cases restantes de la zone.)",
+    nakedTriple: "Même idée avec trois cases qui se voient toutes et n'ont que trois candidats à elles trois : une case qui les voit toutes perd ces trois chiffres.",
+    contradiction: "Quand rien d'autre n'avance : on suppose un chiffre dans une case et on applique les techniques précédentes. Si on tombe sur une impasse (case sans candidat, chiffre sans place dans sa zone), ce chiffre est exclu.",
+  } as Record<string, string>,
+  example: "Exemple :",
+
+  // Tutoriel
+  tutorialTitle: "Tutoriel",
+  tutorialIntro: "Une petite grille pour apprendre les deux règles. Pas de chrono, rien ne compte.",
+  tutorialRule1: "Règle 1, les zones : une zone de n cases contient les chiffres 1 à n, une fois chacun. Une zone de 2 cases a donc un 1 et un 2.",
+  tutorialRule2: "Règle 2, les voisines : deux cases qui se touchent, même par un coin, n'ont jamais le même chiffre.",
+  tutorialStep: (n: number) => `Étape ${n} sur 2`,
+  tutorialAct: (d: number) => `Touche la case marquée, puis le ${d} au pavé.`,
+  tutorialFree: "Bien joué ! Termine la grille. Le bouton Indice t'aide si tu bloques (ici, il ne coûte rien).",
+  tutorialWrong: "Pas tout à fait : ce chiffre n'est pas le bon. Efface-le et regarde à nouveau les deux règles.",
+  tutorialDone: "Bravo, grille finie : tu connais les règles !",
+  tutorialPlay: "Jouer la grille du jour",
+  tutorialRestart: "Recommencer",
+  tutorialPrompt: "Première fois ? Le tutoriel prend une minute.",
+  tutorialOpen: "Ouvrir le tutoriel",
+  later: "Plus tard",
+
+  // Statistiques
+  statsTitle: "Tes statistiques",
+  statsIntro: "Des totaux et des temps, sans série à tenir.",
+  statSolved: "Grilles finies",
+  statStarted: "Commencées",
+  statTotal: "Temps cumulé",
+  statClean: "Sans aide",
+  statCleanHint: "ni erreur signalée ni indice",
+  statWins: "Premier·e",
+  statWinsHint: "de ton cercle, à au moins deux",
+  statsByLevel: "Par niveau",
+  colLevel: "Niveau",
+  colSolved: "Finies",
+  colBest: "Record",
+  colAvg: "Moyenne",
+  colFriends: "Amis",
+  statsFriendsNote: "Amis : moyenne des joueurs que tu as ajoutés, à ce niveau.",
+  statsRecent: "Dernières grilles",
+  rankOf: (rank: number, of: number) => (of > 1 ? `${rank === 1 ? "1er" : `${rank}e`} sur ${of}` : "seul·e"),
+  statsEmpty: "Finis ta première grille pour voir tes statistiques.",
+
+  // Calendrier
+  calendarTitle: "Calendrier",
+  calendarMonthDone: (done: number, total: number) => `${done} sur ${total} ${plural(total, "finie", "finies")}`,
+  calendarPrev: "Mois précédent",
+  calendarNext: "Mois suivant",
+  calendarLegend: "Le trait en haut de chaque jour donne le niveau. Temps : grille finie ; … : commencée.",
+  allDays: "Tout",
+
+  // Installation
+  installTitle: "Installer l'appli",
+  installHint: "Ajoute Tectonik à ton écran d'accueil : il s'ouvre en plein écran, comme une appli, et la grille gagne de la place.",
+  installButton: "Installer",
+  installIos: "Sur iPhone ou iPad : bouton Partager de Safari, puis « Sur l'écran d'accueil ».",
+  installOther: "Dans le menu du navigateur : « Installer l'application » ou « Ajouter à l'écran d'accueil ».",
+  installDone: "Tectonik est installé sur cet appareil.",
 
   // Aide
   helpTitle: "Comment jouer",

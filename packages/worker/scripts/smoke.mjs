@@ -75,13 +75,13 @@ const st2 = await api("POST", "/api/start", { token: A.secret, body: { day: toda
 expect(st2.data.startedAt === st.data.startedAt, "reprendre garde le départ");
 expect((await api("POST", "/api/finish", { token: B.secret, body: { day: today, grid: solutions.get(today).solution, mistakes: 0 } })).status === 409, "finir sans avoir commencé");
 expect((await api("POST", "/api/finish", { token: A.secret, body: { day: today, grid: solutions.get(today).grid, mistakes: 0 } })).status === 422, "grille fausse");
-expect((await api("POST", "/api/finish", { token: A.secret, body: { day: today, grid: "1".repeat(81), mistakes: 0 } })).status === 400, "grille de mauvaise taille");
-const fin = await api("POST", "/api/finish", { token: A.secret, body: { day: today, grid: solutions.get(today).solution, mistakes: 2, wrong: 1 } });
+expect((await api("POST", "/api/finish", { token: A.secret, body: { day: today, grid: "1".repeat(100), mistakes: 0 } })).status === 400, "grille de mauvaise taille");
+const fin = await api("POST", "/api/finish", { token: A.secret, body: { day: today, grid: solutions.get(today).solution, mistakes: 2, wrong: 1, hints: 1 } });
 expect(fin.status === 200 && !fin.data.already, "fin de partie");
-expect(fin.data.score.timeMs >= 51_000 && fin.data.score.mistakes === 2 && fin.data.score.wrong === 1, `temps avec pénalités ${fin.data.score.timeMs}`);
+expect(fin.data.score.timeMs >= 111_000 && fin.data.score.mistakes === 2 && fin.data.score.wrong === 1 && fin.data.score.hints === 1, `temps avec pénalités ${fin.data.score.timeMs}`);
 const again = await api("POST", "/api/finish", { token: A.secret, body: { day: today, grid: solutions.get(today).solution, mistakes: 0 } });
 expect(again.data.already && again.data.score.timeMs === fin.data.score.timeMs, "un seul score par jour");
-log("A finit en", fin.data.score.timeMs, "ms (2 conflits, 1 chiffre faux)");
+log("A finit en", fin.data.score.timeMs, "ms (2 conflits, 1 chiffre faux, 1 indice)");
 
 // B joue un jour passé, plus vite
 const past = days.data.days.at(-1).day;
@@ -107,6 +107,19 @@ const season = await api("GET", `/api/season/${today}`, { token: A.secret });
 const rowB = season.data.rows.find((r) => r.pseudo === B.pseudo);
 const rowA = season.data.rows.find((r) => r.me);
 expect(season.data.days.length === 7 && rowB.total === 3 && rowA.total === 2, `saison ${JSON.stringify(season.data.rows)}`);
+
+// statistiques : totaux, niveau, rang dans le cercle, victoires
+const statsA = await api("GET", "/api/stats", { token: A.secret });
+const lvl = statsA.data.byDifficulty.find((d) => d.solved === 1);
+expect(statsA.status === 200 && statsA.data.solved === 1 && statsA.data.clean === 0 && lvl && lvl.bestMs === fin.data.score.timeMs, `stats de A ${JSON.stringify(statsA.data)}`);
+expect(statsA.data.recent[0].day === today && statsA.data.recent[0].rank === 2 && statsA.data.recent[0].of === 2 && statsA.data.recent[0].hints === 1, "rang de A dans son cercle");
+expect(lvl.friendsAvgMs === finB.data.score.timeMs, "moyenne des amis de A");
+const statsB = await api("GET", "/api/stats", { token: B.secret });
+expect(statsB.data.wins === 1 && statsB.data.clean === 1 && statsB.data.started === 1, `stats de B ${JSON.stringify(statsB.data)}`);
+expect((await api("GET", "/api/stats")).status === 401, "stats sans jeton");
+const boardHints = await api("GET", `/api/board/${today}`, { token: A.secret });
+expect(boardHints.data.entries.find((e) => e.me).hints === 1, "indices dans le classement");
+log("statistiques : A 2e sur 2 avec 1 indice, B une victoire");
 
 // retrait
 await api("DELETE", `/api/friends/${B.friendCode}`, { token: A.secret });

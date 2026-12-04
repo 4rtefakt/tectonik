@@ -21,6 +21,9 @@ qui sert le front et l'API, même système visuel.
 - **Données** : D1 (SQLite) : joueurs, amitiés, grilles, départs du chrono, scores
 - **Grilles** : générées hors ligne (solution unique, difficulté notée par les
   techniques nécessaires), seed SQL versionné
+- **Aides** : indices expliqués (+60 s), page des techniques par niveau avec de
+  vrais exemples, tutoriel guidé, statistiques, calendrier des grilles ;
+  installable comme une appli (PWA)
 
 Documentation : [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
@@ -71,7 +74,17 @@ d'une case pour 40 cases au plus), une grille complète au hasard pour ce
 découpage, puis retire les chiffres un par un tant que la solution reste unique
 et que la résolution « à la main » ne dépasse pas le niveau visé ; il garde la
 grille si elle l'atteint. Détail des techniques dans
-[`packages/generator/src/grader.ts`](packages/generator/src/grader.ts).
+[`packages/shared/src/grader.ts`](packages/shared/src/grader.ts) (partagé : le
+front s'en sert pour les indices).
+
+Les exemples de la page « Techniques » et la grille du tutoriel sont trouvés par
+la résolution elle-même (une vraie grille, au moment où la technique sert) et
+versionnés dans `packages/web/src/lib/examples.ts` ; les tests vérifient qu'ils
+sont justes. Pour les refaire :
+
+```sh
+npm run --workspace @tectonik/generator examples
+```
 
 Chaque jour a sa propre graine (graine globale + date) : relancer sur une période
 plus longue redonne les mêmes grilles, et le seed utilise `INSERT OR IGNORE`,
@@ -89,7 +102,8 @@ npm run dev:worker                    # http://localhost:8787
 npm run dev:web                       # http://localhost:5173
 # test de bout en bout de l'API (deux joueurs, amis, chrono, classement, saison)
 node packages/worker/scripts/smoke.mjs http://localhost:8787
-# test d'interface (Chromium via playwright-core : duel, petite zone, ajout d'ami, transfert de profil)
+# test d'interface (Chromium via playwright-core : duel, petite zone, indices, appui long, « chiffre d'abord »,
+# tutoriel, statistiques, calendrier, techniques, ajout d'ami, transfert de profil)
 node packages/web/scripts/ui-test.mjs http://127.0.0.1:5173
 ```
 

@@ -24,6 +24,7 @@ export function Board({ board, hasFriends }: { board: BoardResponse | null; hasF
                     {e.me && <span className="tag">{t.you}</span>}
                   </span>
                   {e.mistakes + e.wrong > 0 && <span className="muted small">{t.mistakesShort(e.mistakes + e.wrong)}</span>}
+                  {(e.hints ?? 0) > 0 && <span className="muted small">{t.hintsShort(e.hints)}</span>}
                   <span className="time">{formatTime(e.timeMs)}</span>
                 </li>
               ))}

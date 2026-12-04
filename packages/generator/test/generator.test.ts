@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { addDays, difficultyForDay, FIRST_DAY, geometry, isComplete, isDigitString, isLayout, keepsGivens, parseDigits } from "@tectonik/shared";
+import { addDays, difficultyForDay, digitsOf, FIRST_DAY, geometry, hintFor, hintKey, isComplete, isDigitString, isLayout, keepsGivens, nextDeduction, parseDigits } from "@tectonik/shared";
+import { TECHNIQUE_EXAMPLES, TUTORIAL } from "../../web/src/lib/examples.js";
 import { grade } from "../src/grader.js";
 import { attempt, LEVELS, MAX_SHAPE_SIDE, maxSingles, puzzleForDay, SHAPES } from "../src/generate.js";
 import { randomLayout } from "../src/layout.js";
@@ -139,6 +140,35 @@ describe("seed SQL", () => {
     rows.forEach((r, i) => expect(r.day).toBe(addDays(FIRST_DAY, i)));
   });
 
+  it("se résout jusqu'au bout avec les seuls indices, toujours justes", () => {
+    // une grille sur sept (tous les niveaux), en partant des seuls chiffres donnés
+    for (const r of rows.filter((_, i) => i % 7 === 0)) {
+      const g = geometry(r);
+      const values = parseDigits(r.grid);
+      for (let guard = 0; guard < g.cells; guard++) {
+        const h = hintFor(g, r.grid, values, r.solution);
+        if (!h) break;
+        expect(h.kind).toBe("deduce");
+        expect(h.digit).toBe(Number(r.solution[h.cell]));
+        values[h.cell] = h.digit;
+      }
+      expect(values.join("")).toBe(r.solution);
+    }
+  }, 120_000);
+
+  it("signale d'abord un chiffre faux, puis reprend les déductions", () => {
+    const r = rows[0]!;
+    const g = geometry(r);
+    const values = parseDigits(r.grid);
+    const i = values.findIndex((v) => v === 0);
+    values[i] = Number(r.solution[i]) === 1 ? 2 : 1;
+    const h = hintFor(g, r.grid, values, r.solution)!;
+    expect(h).toEqual({ kind: "wrong", cell: i, digit: values[i] });
+    expect(hintKey(h)).toBe(`wrong:${i}:${values[i]}`);
+    values[i] = 0;
+    expect(hintFor(g, r.grid, values, r.solution)!.kind).toBe("deduce");
+  });
+
   it("contient des grilles valides, uniques et du bon niveau", () => {
     for (const r of rows) {
       expect(r.difficulty).toBe(difficultyForDay(r.day));
@@ -154,4 +184,45 @@ describe("seed SQL", () => {
       expect(res.values.join("")).toBe(r.solution);
     }
   }, 120_000);
+});
+
+describe("exemples de la page Techniques", () => {
+  it("couvrent chaque technique utile, sur de vraies positions", () => {
+    expect(TECHNIQUE_EXAMPLES.map((e) => e.technique).sort()).toEqual(["contradiction", "hiddenPair", "hiddenSingle", "nakedPair", "nakedSingle", "nakedTriple", "pointing"]);
+    for (const e of TECHNIQUE_EXAMPLES) {
+      const g = geometry(e);
+      const values = parseDigits(e.values);
+      const solution = parseDigits(e.solution);
+      expect(isComplete(g, solution)).toBe(true);
+      expect(countSolutions(g, values)).toBe(1);
+      values.forEach((v, i) => {
+        if (v) expect(v).toBe(solution[i]);
+        // les candidats montrés gardent toujours le bon chiffre
+        else expect(digitsOf(e.candidates[i]!)).toContain(solution[i]);
+      });
+      const { technique, targets, digits } = e.step;
+      if (technique === "hiddenSingle" || technique === "nakedSingle") {
+        expect(solution[targets[0]!]).toBe(digits[0]);
+      } else {
+        // ce que l'étape élimine n'est jamais la solution
+        for (const i of targets) {
+          const removed = technique === "hiddenPair" ? digitsOf(e.candidates[i]!).filter((d) => !digits.includes(d)) : digits;
+          expect(removed).not.toContain(solution[i]);
+          expect(digitsOf(e.candidates[i]!).some((d) => removed.includes(d))).toBe(true);
+        }
+      }
+    }
+  });
+
+  it("donnent un tutoriel qui montre la règle des zones puis celle des voisines", () => {
+    const g = geometry(TUTORIAL);
+    const values = parseDigits(TUTORIAL.grid);
+    expect(countSolutions(g, values)).toBe(1);
+    const first = nextDeduction(g, values)!;
+    expect(first.technique).toBe("hiddenSingle");
+    expect(g.size[first.cell]).toBeGreaterThanOrEqual(3);
+    values[first.cell] = first.digit;
+    expect(nextDeduction(g, values)!.technique).toBe("nakedSingle");
+    expect(grade(g, parseDigits(TUTORIAL.grid)).level).toBe(1);
+  });
 });

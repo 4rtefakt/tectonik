@@ -27,6 +27,8 @@ const puzzles = new Map(
 const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 const { width, regions, grid, solution } = puzzles.get(today) ?? fail(`pas de grille pour ${today}`);
 const empties = [...grid].flatMap((ch, i) => (ch === "0" ? [i] : []));
+const examples = readFileSync(fileURLToPath(new URL("../src/lib/examples.ts", import.meta.url)), "utf8");
+const TUTORIAL = JSON.parse(/export const TUTORIAL = (\{[\s\S]*?\});/.exec(examples)[1]);
 const size = (i) => [...regions].filter((ch) => ch === regions[i]).length;
 const touches = (i, j) => i !== j && Math.abs(Math.floor(i / width) - Math.floor(j / width)) <= 1 && Math.abs((i % width) - (j % width)) <= 1;
 const peer = (i, j) => i !== j && (regions[i] === regions[j] || touches(i, j));
@@ -114,11 +116,28 @@ try {
   await alice.click(".tools .tool:has-text('Vérif. auto')");
   log(`Alice : notes, petite zone, annuler/rétablir (après rechargement) et vérification OK (+${penalty} s)`);
 
+  // indice : une case marquée, une explication, +60 s, et le bouton qui place le chiffre
+  await alice.click(".tools .tool:has-text('Indice')");
+  await alice.waitForSelector(".hint-card");
+  const hinted = await alice.evaluate(() => [...document.querySelectorAll(".tecto .t-cell")].findIndex((c) => c.classList.contains("hint-target")));
+  if (hinted < 0 || grid[hinted] !== "0") fail(`indice sans case marquée (${hinted})`);
+  if (!(await alice.locator(".penalty").textContent()).includes("1 indice")) fail("indice compté");
+  await alice.screenshot({ path: `${shots}/a-hint.png` });
+  await alice.click(".hint-card button.primary");
+  await alice.waitForSelector(".hint-card", { state: "detached" });
+  if ((await cell(alice, hinted).textContent()) !== solution[hinted]) fail("chiffre de l'indice");
+  await alice.click(".tools .tool:has-text('Indice')");
+  await alice.waitForSelector(".hint-card");
+  await alice.click(".hint-card button:has-text('OK')");
+  penalty += 60 + 60;
+  log("Alice : deux indices justes (+120 s)");
+
   // remplissage ; la dernière case au pavé
-  for (const i of empties.slice(0, -1)) await type(alice, i, solution[i]);
+  const rest = empties.filter((i) => i !== hinted);
+  for (const i of rest.slice(0, -1)) await type(alice, i, solution[i]);
   await cell(alice, empties[0]).click();
   await alice.screenshot({ path: `${shots}/a-playing.png` });
-  const end = empties.at(-1);
+  const end = rest.at(-1);
   await cell(alice, end).click();
   await alice.click(`.keypad .key >> nth=${Number(solution[end]) - 1}`);
   await alice.waitForSelector(".result", { timeout: 10000 });
@@ -143,6 +162,15 @@ try {
   await bob.screenshot({ path: `${shots}/b-duel.png` });
   await bob.click(".intro-card button");
   await bob.waitForSelector(".keypad");
+  // appui long sur une touche : une note, pas un chiffre
+  await cell(bob, empties[0]).tap();
+  const key1 = bob.locator(".keypad .key").nth(0);
+  await key1.dispatchEvent("pointerdown");
+  await bob.waitForTimeout(600);
+  await key1.dispatchEvent("pointerup");
+  await key1.dispatchEvent("click");
+  if ((await cell(bob, empties[0]).locator(".t-notes span").allTextContents()).join("") !== "1" || (await cell(bob, empties[0]).locator(".t-digit").count()) !== 0) fail("appui long = note");
+  await bob.screenshot({ path: `${shots}/b-playing.png` });
   for (const i of empties) {
     await cell(bob, i).tap();
     await bob.click(`.keypad .key >> nth=${Number(solution[i]) - 1}`);
@@ -171,8 +199,32 @@ try {
   await alice.screenshot({ path: `${shots}/a-board.png`, fullPage: true });
   log("Alice : ajoute Bob, classement à deux et saison");
 
-  // jour passé depuis le bandeau
-  await alice.click(".archive li:first-child a");
+  // statistiques : 1 grille, 2e sur 2, avec la moyenne de Bob
+  await alice.goto(`${base}/stats`);
+  await alice.waitForSelector(".stats-table");
+  if (!(await alice.locator(".ranking.recent").textContent()).includes("2e sur 2")) fail("rang dans les statistiques");
+  if ((await alice.locator(".tile-value").first().textContent()).trim() !== "1") fail("grilles finies");
+  await alice.screenshot({ path: `${shots}/a-stats.png`, fullPage: true });
+  // calendrier : le jour fini y est
+  await alice.goto(`${base}/calendar`);
+  await alice.waitForSelector(".month a.month-day.today.done");
+  await alice.screenshot({ path: `${shots}/a-calendar.png`, fullPage: true });
+  // techniques : sept exemples, des candidats barrés
+  await alice.goto(`${base}/techniques`);
+  await alice.waitForSelector(".technique .tecto");
+  if ((await alice.locator(".technique").count()) !== 7) fail("sept techniques");
+  if ((await alice.locator(".technique .t-notes .struck").count()) === 0) fail("candidats barrés");
+  await alice.screenshot({ path: `${shots}/a-techniques.png`, fullPage: true });
+  // appli installable : manifeste, icônes, service worker
+  const man = await alice.request.get(`${base}/manifest.webmanifest`);
+  if (!man.ok() || (await man.json()).name !== "Tectonik") fail("manifeste");
+  for (const f of ["icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png", "sw.js"]) if (!(await alice.request.get(`${base}/${f}`)).ok()) fail(f);
+  log("Alice : statistiques, calendrier, techniques et fichiers d'installation");
+
+  // jour passé depuis le bandeau (la première puce ouvre le calendrier)
+  await alice.goto(base);
+  await alice.waitForSelector(".archive a.chip.all");
+  await alice.click(".archive a.chip:not(.all) >> nth=0");
   await alice.waitForSelector(".intro-card");
   if (!(await alice.locator(".day-head").textContent()).includes("jour passé")) fail("mention du jour passé");
 
@@ -200,6 +252,57 @@ try {
 
   await alice.goto(base);
   await alice.waitForFunction(() => [...document.querySelectorAll(".ranking li")].some((li) => li.textContent.includes("Bob")));
+
+  // 6. Dave, nouveau sur téléphone : tutoriel guidé, puis une grille passée en « chiffre d'abord »
+  const ctxD = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, locale: "fr-FR" });
+  const dave = await ctxD.newPage();
+  watch(dave, "D");
+  await dave.goto(base);
+  await dave.waitForSelector(".intro-card .tutorial-prompt", { timeout: 15000 });
+  await dave.click(".tutorial-prompt a");
+  await dave.waitForSelector(".tutorial-play .t-cell.hint-target");
+  await dave.screenshot({ path: `${shots}/d-tutorial.png`, fullPage: true });
+  const tcells = (i) => dave.locator(".tutorial-play .t-cell").nth(i);
+  for (const step of [1, 2]) {
+    await dave.waitForFunction((n) => document.querySelector(".tutorial-say")?.textContent?.includes(`Étape ${n}`), step);
+    const at = await dave.evaluate(() => [...document.querySelectorAll(".tutorial-play .t-cell")].findIndex((c) => c.classList.contains("hint-target")));
+    await tcells(at).tap();
+    await dave.click(`.tutorial-play .keypad .key >> nth=${Number(TUTORIAL.solution[at]) - 1}`);
+  }
+  await dave.waitForFunction(() => document.querySelector(".tutorial-say")?.textContent?.includes("Termine la grille"));
+  const todo = await dave.evaluate(() => [...document.querySelectorAll(".tutorial-play .t-cell")].flatMap((c, i) => (c.querySelector(".t-digit") ? [] : [i])));
+  for (const i of todo) {
+    await tcells(i).tap();
+    await dave.click(`.tutorial-play .keypad .key >> nth=${Number(TUTORIAL.solution[i]) - 1}`);
+  }
+  await dave.waitForSelector(".tutorial-say .ok");
+  await dave.screenshot({ path: `${shots}/d-tutorial-done.png`, fullPage: true });
+  log("Dave : tutoriel guidé (zone, voisine) puis fini");
+
+  await dave.goto(`${base}/settings`);
+  await dave.check("label.switch:has-text(\"Chiffre d'abord\") input");
+  const past = [...puzzles.keys()].sort()[0];
+  const P = puzzles.get(past);
+  await dave.goto(`${base}/${past}`);
+  await dave.waitForSelector(".intro-card");
+  if ((await dave.locator(".tutorial-prompt").count()) !== 0) fail("plus d'invitation au tutoriel une fois fait");
+  await dave.click(".intro-card button");
+  await dave.waitForSelector(".keypad.digit-first");
+  const pcell = (i) => dave.locator(".tecto .t-cell").nth(i);
+  for (const d of [1, 2, 3, 4, 5]) {
+    const where = [...P.grid].flatMap((ch, i) => (ch === "0" && P.solution[i] === String(d) ? [i] : []));
+    if (!where.length) continue;
+    await dave.click(`.keypad .key >> nth=${d - 1}`);
+    if (d === 2) {
+      await pcell(where[0]).tap();
+      await dave.screenshot({ path: `${shots}/d-digit-first.png` });
+      await pcell(where[0]).tap(); // retoucher la case retire le chiffre
+      if ((await pcell(where[0]).locator(".t-digit").count()) !== 0) fail("retoucher retire le chiffre");
+    }
+    for (const i of where) await pcell(i).tap();
+  }
+  await dave.waitForSelector(".result", { timeout: 10000 });
+  log(`Dave : grille du ${past} finie en « chiffre d'abord »`);
   console.log("OK");
 } finally {
   await browser.close();

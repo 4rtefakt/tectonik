@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
-import { conflicts, digitCounts, digitsToString, digitTotals, geometry, isComplete, penaltyMs, type PuzzleData, type Score } from "@tectonik/shared";
+import { conflicts, digitCounts, digitsToString, digitTotals, geometry, hintFor, hintKey, isComplete, penaltyMs, type Hint, type PuzzleData, type Score } from "@tectonik/shared";
 import { useT } from "../i18n/index.js";
 import { api, ApiError } from "../lib/api.js";
 import { formatTime } from "../lib/format.js";
 import { initialState, reduce, wrongCells, type GameAction, type GameState, type Puzzle } from "../lib/game.js";
-import { getBigNotes, getCheck, getProgress, getTints, setCheck, setProgress } from "../lib/storage.js";
+import { describeHint } from "../lib/hintText.js";
+import { getBigNotes, getCheck, getDigitFirst, getProgress, getTints, getZoneKeypad, setCheck, setProgress } from "../lib/storage.js";
 import { useIdentity } from "../hooks/useIdentity.js";
 import { TectonicGrid } from "./TectonicGrid.js";
-import { CheckIcon, EraseIcon, PencilIcon, RedoIcon, UndoIcon } from "./Icons.js";
+import { BulbIcon, CheckIcon, EraseIcon, PencilIcon, RedoIcon, UndoIcon } from "./Icons.js";
 
 interface Props {
   day: string;
@@ -18,12 +19,17 @@ interface Props {
   onSolved: (score: Score, values: number[]) => void;
 }
 
+/** Durée d'un appui long sur une touche du pavé (note au lieu de chiffre). */
+const LONG_PRESS_MS = 420;
+
 export function Game({ day, puzzle, startedAt, offset, onSolved }: Props) {
   const t = useT();
   const { profile } = useIdentity();
   const [check, setCheckState] = useState(getCheck);
   const [bigNotes] = useState(() => getBigNotes(profile.pseudo));
   const [tints] = useState(getTints);
+  const [digitFirst] = useState(getDigitFirst);
+  const [zoneKeypad] = useState(getZoneKeypad);
   const p = useMemo<Puzzle>(() => ({ g: geometry(puzzle), givens: puzzle.grid, solution: puzzle.solution }), [puzzle]);
   const { g } = p;
   const [s, dispatch] = useReducer(
@@ -31,20 +37,30 @@ export function Game({ day, puzzle, startedAt, offset, onSolved }: Props) {
     null,
     () => initialState(p, getProgress(day, p.g.cells)),
   );
+  /** saisie « chiffre d'abord » : chiffre (ou note) armé au pavé */
+  const [armed, setArmed] = useState<{ d: number; note: boolean } | null>(null);
+  const [hint, setHint] = useState<Hint | null>(null);
 
   // grille finie : l'historique ne sert plus, seuls les chiffres restent (affichage du résultat)
   const complete = useMemo(() => isComplete(g, s.values), [g, s.values]);
   useEffect(() => {
     const history = complete ? [] : s.history;
     const future = complete ? [] : s.future;
-    setProgress(day, { values: s.values, notes: s.notes, mistakes: s.mistakes, wrong: s.wrong, flagged: s.flagged, history, future });
-  }, [day, complete, s.values, s.notes, s.mistakes, s.wrong, s.flagged, s.history, s.future]);
+    setProgress(day, { values: s.values, notes: s.notes, mistakes: s.mistakes, wrong: s.wrong, flagged: s.flagged, hints: s.hints, hinted: s.hinted, history, future });
+  }, [day, complete, s.values, s.notes, s.mistakes, s.wrong, s.flagged, s.hints, s.hinted, s.history, s.future]);
 
   // vérification déjà active (réglage) : les erreurs d'une partie reprise comptent
   useEffect(() => {
     if (check) dispatch({ type: "enableCheck" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // l'indice s'efface dès qu'il est suivi (chiffre posé, chiffre faux retiré)
+  useEffect(() => {
+    if (!hint) return;
+    const v = s.values[hint.cell];
+    if (hint.kind === "wrong" ? v !== hint.digit : v === hint.digit) setHint(null);
+  }, [hint, s.values]);
 
   const toggleCheck = () => {
     const on = !check;
@@ -59,8 +75,15 @@ export function Game({ day, puzzle, startedAt, offset, onSolved }: Props) {
   const full = s.values.every((v) => v > 0);
   const counts = useMemo(() => digitCounts(s.values), [s.values]);
   const totals = useMemo(() => digitTotals(g), [g]);
-  // la case choisie n'accepte que les chiffres de sa zone
-  const room = s.selected !== null && p.givens[s.selected] === "0" ? g.size[s.selected]! : g.maxDigit;
+  const editableSel = s.selected !== null && p.givens[s.selected] === "0" ? s.selected : null;
+  // la case choisie n'accepte que les chiffres de sa zone (en « chiffre d'abord », c'est la case touchée qui décide)
+  const room = !digitFirst && editableSel !== null ? g.size[editableSel]! : g.maxDigit;
+  // chiffres déjà posés dans la zone de la case choisie (pavé qui suit la zone)
+  const usedInZone = useMemo(() => {
+    if (digitFirst || !zoneKeypad || s.selected === null) return new Set<number>();
+    const zone = g.regions[g.region[s.selected]!]!;
+    return new Set(zone.filter((i) => i !== s.selected && s.values[i]).map((i) => s.values[i]!));
+  }, [digitFirst, zoneKeypad, g, s.selected, s.values]);
 
   // Grille pleine et sans conflit : c'est la solution (unique), on envoie.
   const [submit, setSubmit] = useState<"idle" | "sending" | "failed" | "wrong">("idle");
@@ -70,7 +93,7 @@ export function Game({ day, puzzle, startedAt, offset, onSolved }: Props) {
     const st = latest.current;
     setSubmit("sending");
     try {
-      const res = await api.finish(day, digitsToString(st.values), st.mistakes, st.wrong);
+      const res = await api.finish(day, digitsToString(st.values), st.mistakes, st.wrong, st.hints);
       onSolved(res.score, st.values);
     } catch (e) {
       setSubmit(e instanceof ApiError && e.code === "wrong" ? "wrong" : "failed");
@@ -80,6 +103,58 @@ export function Game({ day, puzzle, startedAt, offset, onSolved }: Props) {
     if (complete && submit === "idle") void send();
     if (!complete && submit === "wrong") setSubmit("idle");
   }, [complete, submit, send]);
+
+  const done = complete || submit === "sending";
+
+  const askHint = () => {
+    const h = hintFor(g, p.givens, s.values, p.solution);
+    if (!h) return;
+    dispatch({ type: "hint", key: hintKey(h) });
+    dispatch({ type: "select", i: h.cell });
+    setArmed(null);
+    setHint(h);
+  };
+
+  // pavé : toucher = chiffre (ou armer le chiffre), appui long = note
+  const press = useRef<{ timer: ReturnType<typeof setTimeout> | null; long: boolean }>({ timer: null, long: false });
+  const keyTap = (d: number, note: boolean) => {
+    if (digitFirst) setArmed((a) => (a && a.d === d && a.note === note ? null : { d, note }));
+    else dispatch({ type: "input", d, note, check });
+  };
+  const keyHandlers = (d: number) => ({
+    onPointerDown: () => {
+      press.current.long = false;
+      if (press.current.timer) clearTimeout(press.current.timer);
+      press.current.timer = setTimeout(() => {
+        press.current.long = true;
+        press.current.timer = null;
+        navigator.vibrate?.(12);
+        keyTap(d, true);
+      }, LONG_PRESS_MS);
+    },
+    onPointerUp: () => {
+      if (press.current.timer) clearTimeout(press.current.timer);
+      press.current.timer = null;
+    },
+    onPointerLeave: () => {
+      if (press.current.timer) clearTimeout(press.current.timer);
+      press.current.timer = null;
+    },
+    onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+    onClick: () => {
+      // l'appui long a déjà écrit la note
+      if (press.current.long) {
+        press.current.long = false;
+        return;
+      }
+      keyTap(d, false);
+    },
+  });
+
+  const onCell = (i: number) => {
+    if (digitFirst && armed) dispatch({ type: "place", i, d: armed.d, note: armed.note, check });
+    else dispatch({ type: "select", i });
+  };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -116,22 +191,27 @@ export function Game({ day, puzzle, startedAt, offset, onSolved }: Props) {
       if (key === "n" || key === "N") return dispatch({ type: "toggleNotes" });
       if (key === "u" || key === "U") return dispatch({ type: "undo", check });
       if (key === "r" || key === "R") return dispatch({ type: "redo", check });
-      if (key === "Escape") return dispatch({ type: "select", i: null });
+      if (key === "Escape") {
+        setArmed(null);
+        setHint(null);
+        return dispatch({ type: "select", i: null });
+      }
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [check, complete]);
 
-  const done = complete || submit === "sending";
-  const errors = s.mistakes + s.wrong;
+  // erreurs comptées (pendant que la vérification était active) et indices : tout ce qui pèse sur le temps
+  const shownErrors = s.mistakes + s.wrong;
+  const view = hint && !done ? describeHint(t, g, hint) : null;
 
   return (
     <div className="game">
       <div className="game-bar">
         <Clock startedAt={startedAt} offset={offset} />
-        {check && errors > 0 && (
-          <span className="penalty" title={t.mistakes(errors)}>
-            {t.mistakes(errors)} · {t.penalty(penaltyMs(s.mistakes, s.wrong))}
+        {(shownErrors > 0 || s.hints > 0) && (
+          <span className="penalty">
+            {[shownErrors ? t.mistakes(shownErrors) : "", s.hints ? t.hintsCount(s.hints) : ""].filter(Boolean).join(" · ")} · {t.penalty(penaltyMs(s.mistakes, s.wrong, s.hints))}
           </span>
         )}
       </div>
@@ -145,11 +225,44 @@ export function Game({ day, puzzle, startedAt, offset, onSolved }: Props) {
         notes={s.notes}
         selected={done ? null : s.selected}
         conflicts={errorSet ?? (full && !complete ? conflictSet : null)}
-        onSelect={done ? undefined : (i) => dispatch({ type: "select", i })}
+        onSelect={done ? undefined : onCell}
         solved={complete}
         bigNotes={bigNotes}
         tints={tints}
+        highlight={digitFirst && armed ? armed.d : undefined}
+        marks={view ? { targets: [view.target], area: view.area } : null}
       />
+
+      {view && (
+        <section className="hint-card" aria-live="polite">
+          {view.before && <p className="small">{view.before}</p>}
+          <p>
+            {view.before && <strong>{t.hintThen} </strong>}
+            {view.text}
+          </p>
+          <div className="row wrap">
+            {view.action.kind === "place" ? (
+              <button type="button" className="primary" onClick={() => dispatch({ type: "place", i: view.target, d: (view.action as { digit: number }).digit, check })}>
+                {t.hintPlace(view.action.digit)}
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="primary"
+                onClick={() => {
+                  dispatch({ type: "select", i: view.target });
+                  dispatch({ type: "erase" });
+                }}
+              >
+                {t.hintErase}
+              </button>
+            )}
+            <button type="button" onClick={() => setHint(null)}>
+              {t.hintClose}
+            </button>
+          </div>
+        </section>
+      )}
 
       <div className="tools">
         <button type="button" className="tool" onClick={() => dispatch({ type: "undo", check })} disabled={done || s.history.length === 0}>
@@ -172,19 +285,25 @@ export function Game({ day, puzzle, startedAt, offset, onSolved }: Props) {
           <CheckIcon />
           <span>{t.check}</span>
         </button>
+        <button type="button" className="tool" onClick={askHint} disabled={done || full} title={t.hintCost}>
+          <BulbIcon />
+          <span>{t.hint}</span>
+        </button>
       </div>
 
-      <div className={`keypad${s.notesMode ? " notes" : ""}`} role="group" aria-label={t.keypad} style={{ "--keys": g.maxDigit } as React.CSSProperties}>
+      <div className={`keypad${s.notesMode ? " notes" : ""}${digitFirst ? " digit-first" : ""}`} role="group" aria-label={t.keypad} style={{ "--keys": g.maxDigit } as React.CSSProperties}>
         {Array.from({ length: g.maxDigit }, (_, k) => k + 1).map((d) => {
           const left = Math.max(0, totals[d]! - counts[d]!);
+          const isArmed = armed?.d === d;
           return (
             <button
               key={d}
               type="button"
-              className={`key${left === 0 ? " spent" : ""}`}
+              className={["key", left === 0 ? "spent" : "", usedInZone.has(d) ? "used" : "", isArmed ? (armed!.note ? "armed note" : "armed") : ""].filter(Boolean).join(" ")}
               aria-label={t.digitLeft(d, left)}
+              aria-pressed={digitFirst ? isArmed : undefined}
               disabled={done || d > room}
-              onClick={() => dispatch({ type: "input", d, check })}
+              {...keyHandlers(d)}
             >
               <span className="key-digit">{d}</span>
               <span className="key-left" aria-hidden>
@@ -208,6 +327,7 @@ export function Game({ day, puzzle, startedAt, offset, onSolved }: Props) {
         {submit === "wrong" && <p className="error">{t.wrongGrid}</p>}
         {full && !complete && <p className="error">{t.fullWithErrors}</p>}
         {check && <p className="muted small">{t.checkHint}</p>}
+        {!check && !s.history.length && <p className="muted small">{t.longPressHint}</p>}
       </div>
     </div>
   );
@@ -226,4 +346,3 @@ function Clock({ startedAt, offset }: { startedAt: number; offset: number }) {
     </span>
   );
 }
-

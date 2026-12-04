@@ -9,6 +9,7 @@ import type {
   Profile,
   PuzzleInfo,
   SeasonResponse,
+  StatsResponse,
   StartResponse,
 } from "@tectonik/shared";
 import { getSecret, setSecret } from "./storage.js";
@@ -58,10 +59,11 @@ export const api = {
   days: () => call<DaysResponse>("GET", "/api/days"),
   puzzle: (day: string) => call<PuzzleInfo>("GET", `/api/puzzle/${day}`),
   start: (day: string) => call<StartResponse>("POST", "/api/start", { day }),
-  finish: (day: string, grid: string, mistakes: number, wrong: number) => call<FinishResponse>("POST", "/api/finish", { day, grid, mistakes, wrong }),
+  finish: (day: string, grid: string, mistakes: number, wrong: number, hints: number) => call<FinishResponse>("POST", "/api/finish", { day, grid, mistakes, wrong, hints }),
   board: (day: string) => call<BoardResponse>("GET", `/api/board/${day}`),
   season: (day: string) => call<SeasonResponse>("GET", `/api/season/${day}`),
   friends: () => call<FriendsResponse>("GET", "/api/friends"),
+  stats: () => call<StatsResponse>("GET", "/api/stats"),
   addFriend: (code: string) => call<AddFriendResponse>("POST", `/api/friends/${code}`),
   removeFriend: (code: string) => call<{ ok: true }>("DELETE", `/api/friends/${code}`),
 };

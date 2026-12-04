@@ -30,6 +30,8 @@ export interface Score {
   mistakes: number;
   /** chiffres signalés faux par rapport à la solution, sans être en conflit (+30 s chacun) */
   wrong: number;
+  /** indices demandés (+60 s chacun) */
+  hints: number;
   finishedAt: number;
 }
 
@@ -80,6 +82,7 @@ export interface FinishRequest {
   grid: string;
   mistakes: number;
   wrong?: number;
+  hints?: number;
 }
 
 export interface FinishResponse {
@@ -96,6 +99,7 @@ export interface BoardEntry {
   timeMs: number;
   mistakes: number;
   wrong: number;
+  hints: number;
   finishedAt: number;
 }
 
@@ -157,4 +161,40 @@ export interface SeasonRow {
 export interface SeasonResponse {
   days: string[];
   rows: SeasonRow[];
+}
+
+export interface DifficultyStats {
+  difficulty: Difficulty;
+  solved: number;
+  bestMs: number | null;
+  avgMs: number | null;
+  /** moyenne de mes amis (sans moi) à ce niveau, null s'ils n'en ont fini aucune */
+  friendsAvgMs: number | null;
+}
+
+export interface RecentResult {
+  day: string;
+  difficulty: Difficulty;
+  timeMs: number;
+  mistakes: number;
+  wrong: number;
+  hints: number;
+  /** rang dans mon cercle ce jour-là, parmi `of` joueurs qui ont fini */
+  rank: number;
+  of: number;
+}
+
+/** GET /api/stats : mes statistiques (aucune série : seulement des totaux et des temps). */
+export interface StatsResponse {
+  solved: number;
+  /** commencées mais pas finies */
+  started: number;
+  totalMs: number;
+  /** finies sans erreur signalée ni indice */
+  clean: number;
+  /** jours où j'ai fini premier de mon cercle, à au moins deux */
+  wins: number;
+  byDifficulty: DifficultyStats[];
+  /** 10 dernières grilles finies, de la plus récente à la plus ancienne */
+  recent: RecentResult[];
 }

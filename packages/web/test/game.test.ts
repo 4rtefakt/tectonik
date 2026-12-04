@@ -31,6 +31,33 @@ describe("règles à la saisie", () => {
   });
 });
 
+describe("saisie « chiffre d'abord » et indices", () => {
+  it("pose le chiffre armé, le retire si on retouche la case, et écrit une note si c'est une note", () => {
+    let s = play([{ type: "place", i: 2, d: 3, check: false }]);
+    expect([s.values[2], s.selected]).toEqual([3, 2]);
+    s = play([{ type: "place", i: 2, d: 3, check: false }], s);
+    expect(s.values[2]).toBe(0);
+    s = play([{ type: "place", i: 4, d: 2, note: true, check: false }], s);
+    expect([s.values[4], s.notes[4]]).toEqual([0, 1 << 2]);
+  });
+
+  it("ne touche pas aux chiffres donnés", () => {
+    const p: Puzzle = { ...P, givens: "5" + "0".repeat(34) };
+    const s = play([{ type: "place", i: 0, d: 5, check: false }], initialState(p, null), p);
+    expect(s.values[0]).toBe(5);
+    expect(s.history).toHaveLength(0);
+  });
+
+  it("compte chaque indice une seule fois", () => {
+    const s = play([
+      { type: "hint", key: "deduce:3:1" },
+      { type: "hint", key: "deduce:3:1" },
+      { type: "hint", key: "wrong:7:2" },
+    ]);
+    expect([s.hints, s.hinted]).toEqual([2, ["deduce:3:1", "wrong:7:2"]]);
+  });
+});
+
 describe("vérification automatique", () => {
   it("chiffre faux sans conflit : +30 s ; conflit : +10 s, même s'il est aussi faux", () => {
     let s = play(at(0, 1));
@@ -97,10 +124,11 @@ describe("stockage local", () => {
   it("garde l'historique d'annulation et de rétablissement", () => {
     const s = play([...at(2, 4), { type: "input", d: 5, note: true, check: true }, ...at(1, 3), { type: "select", i: 7 }, { type: "input", d: 1, note: true, check: true }, { type: "undo", check: true }]);
     const notes = s.history[0]!.notes.map((_, i) => (i === 3 ? 62 : 0));
-    setProgress("2026-11-18", { ...s, history: [...s.history, { values: s.values, notes }] });
+    setProgress("2026-11-18", { ...s, hints: 1, hinted: ["deduce:3:1"], history: [...s.history, { values: s.values, notes }] });
     const back = getProgress("2026-11-18", 35)!;
     expect(back.history).toEqual([...s.history, { values: s.values, notes }]);
     expect(back.future).toEqual(s.future);
+    expect([back.hints, back.hinted]).toEqual([1, ["deduce:3:1"]]);
     const resumed = play([{ type: "redo", check: true }], initialState(P, back));
     expect(resumed.notes[7]).toBe(2);
   });

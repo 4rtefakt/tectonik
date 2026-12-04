@@ -7,6 +7,10 @@ import { FriendsPage } from "./pages/FriendsPage.js";
 import { AddFriendPage } from "./pages/AddFriendPage.js";
 import { SettingsPage } from "./pages/SettingsPage.js";
 import { RestorePage } from "./pages/RestorePage.js";
+import { StatsPage } from "./pages/StatsPage.js";
+import { CalendarPage } from "./pages/CalendarPage.js";
+import { TechniquesPage } from "./pages/TechniquesPage.js";
+import { TutorialPage } from "./pages/TutorialPage.js";
 
 function route(path: string) {
   let m = path.match(/^\/(\d{4}-\d{2}-\d{2})\/vs\/([A-Za-z0-9-]+)\/?$/);
@@ -18,6 +22,10 @@ function route(path: string) {
   if (path === "/friends") return <FriendsPage />;
   if (path === "/settings") return <SettingsPage />;
   if (path === "/restore") return <RestorePage />;
+  if (path === "/stats") return <StatsPage />;
+  if (path === "/calendar") return <CalendarPage />;
+  if (path === "/techniques") return <TechniquesPage />;
+  if (path === "/tutorial") return <TutorialPage />;
   return <DayPage />;
 }
 

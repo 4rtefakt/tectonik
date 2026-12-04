@@ -1,27 +1,13 @@
-import type { Geometry } from "@tectonik/shared";
+import { digitsOf, fullMask, popcount, type Geometry } from "@tectonik/shared";
 import { shuffle, type Rng } from "./rng.js";
+
+export { digitsOf, fullMask, popcount };
 
 /**
  * Solveur par retour arrière sur masques de bits (bits 1..5) : propagation des
  * singletons nus et cachés, puis case la plus contrainte d'abord. Sert à
  * compter les solutions (unicité) et à remplir une grille au hasard.
  */
-export const fullMask = (n: number) => (1 << (n + 1)) - 2;
-
-export function popcount(m: number): number {
-  let n = 0;
-  while (m) {
-    m &= m - 1;
-    n++;
-  }
-  return n;
-}
-
-export function digitsOf(mask: number): number[] {
-  const out: number[] = [];
-  for (let d = 1; d <= 5; d++) if (mask & (1 << d)) out.push(d);
-  return out;
-}
 
 /** Chiffre unique d'un masque qui n'a qu'un bit. */
 const only = (mask: number) => 31 - Math.clz32(mask);

@@ -75,8 +75,8 @@ chacun joue seul, on compare les temps.
   `started_at` au premier appel (reprendre ne le change pas) et renvoie zones,
   chiffres donnés et solution (pour la vérification automatique ; le seed est
   public de toute façon).
-- `POST /api/finish {day, grid, mistakes, wrong}` : grille == solution, puis
-  `time_ms = maintenant − started_at + 10 000 × mistakes + 30 000 × wrong`,
+- `POST /api/finish {day, grid, mistakes, wrong, hints}` : grille == solution, puis
+  `time_ms = maintenant − started_at + 10 000 × mistakes + 30 000 × wrong + 60 000 × hints`,
   enregistré une seule fois par joueur et par jour. Le temps est celui de
   l'horloge : fermer la page n'arrête pas le chrono.
 - Erreurs (déclarées par le client) : `mistakes` compte les chiffres posés en
@@ -86,6 +86,12 @@ chacun joue seul, on compare les temps.
   10 s. Elles ne comptent que si la vérification automatique est active (c'est
   le prix de l'aide) ; activer la vérification, annuler ou rétablir compte les
   erreurs qui apparaissent, et chaque (case, chiffre) ne compte qu'une fois.
+- Indices (déclarés par le client, +60 s chacun) : calculés dans le navigateur
+  par la résolution « à la main » partagée (`packages/shared/src/hints.ts`).
+  Dans l'ordre : un chiffre posé faux ; sinon la prochaine case que les
+  techniques savent remplir, avec l'élimination plus fine qui l'a débloquée s'il
+  en a fallu une ; sinon une case révélée. Le même indice redemandé ne compte
+  qu'une fois.
 - Jours passés : jouables à tout moment, le score compte dans le classement de ce
   jour-là.
 - Saison hebdomadaire (lundi → dimanche) : chaque jour, 3 points au plus rapide
@@ -97,7 +103,7 @@ chacun joue seul, on compare les temps.
 Voir `packages/worker/migrations/0001_init.sql` : `players`, `friendships`,
 `puzzles` (jour, largeur, hauteur, zones, chiffres donnés, solution,
 difficulté), `attempts` (départ du chrono), `scores` (temps, conflits, chiffres
-faux).
+faux) ; `0002_hints.sql` ajoute `scores.hints`.
 
 ## API
 
@@ -113,6 +119,7 @@ faux).
 | GET | /api/board/:day | moi + amis, triés par temps ; amis sans score à part |
 | GET | /api/season/:day | points de la semaine qui contient ce jour |
 | GET | /api/friends | ma liste (avec « m'a ajouté aussi ») |
+| GET | /api/stats | mes totaux, temps par niveau (et moyenne de mes amis), 10 dernières grilles avec mon rang |
 | POST | /api/friends/:code | ajouter |
 | DELETE | /api/friends/:code | retirer |
 
@@ -121,7 +128,8 @@ Erreurs : `{ "error": "unauthorized" | "bad_day" | "not_yet" | "not_found" | "no
 ## Front
 
 - `/` grille du jour, `/<jour>` un jour passé, `/<jour>/vs/<code>` duel,
-  `/add/<code>`, `/friends`, `/settings`, `/restore#<secret>`.
+  `/add/<code>`, `/friends`, `/settings`, `/restore#<secret>`, `/stats`,
+  `/calendar`, `/techniques`, `/tutorial`.
 - Avant le départ, grille masquée (dimensions seulement) et bouton « Découvrir
   la grille ». En jeu : chrono (recalé sur l'heure du serveur), notes, annuler,
   rétablir, effacer, surlignage de la zone et des voisines de la case choisie et
@@ -129,6 +137,12 @@ Erreurs : `{ "error": "unauthorized" | "bad_day" | "not_yet" | "not_found" | "no
   chiffres faux), pavé 1 à 5 avec le nombre restant (les chiffres trop grands
   pour la zone de la case choisie sont grisés et refusés) ; clavier (chiffres,
   Maj+chiffre ou mode N pour les notes, flèches, retour arrière, Ctrl+Z, Ctrl+Y).
+  Appui long sur une touche du pavé : note. Pavé qui suit la zone : les chiffres
+  déjà posés dans la zone de la case choisie sont estompés. Saisie « chiffre
+  d'abord » (réglage) : on arme un chiffre (ou une note, par appui long) puis on
+  touche les cases ; retoucher une case qui le porte l'efface. Bouton Indice :
+  encart d'explication, case marquée (trait plein) et cases du raisonnement
+  (tirets), bouton pour poser le chiffre.
 - Grille : cases en grille CSS, contours des zones tracés en SVG par-dessus
   (traits nets et centrés quelle que soit la forme), zones teintées en quatre
   couleurs pastel (deux zones qui partagent un côté n'ont jamais la même),
@@ -140,7 +154,21 @@ Erreurs : `{ "error": "unauthorized" | "bad_day" | "not_yet" | "not_found" | "no
   la grille finie) : on peut annuler en reprenant la grille le lendemain.
 - Réglages : vérification automatique par défaut, grosses notes (activées
   d'office pour le pseudo « Pangolin distrait » tant qu'aucun choix n'est fait),
-  zones colorées.
+  zones colorées, « chiffre d'abord », pavé qui suit la zone, installation.
+- Tutoriel (`/tutorial`, proposé sous « Découvrir la grille » tant qu'il n'est ni
+  fait ni écarté) : grille 5 × 5 sans chrono ; deux étapes guidées (règle des
+  zones, puis règle des voisines) puis fin libre avec indices gratuits.
+- Techniques (`/techniques`, liée depuis l'aide, les réglages et le tutoriel) :
+  les déductions de chaque niveau, chacune avec un exemple réel (candidats,
+  cases du raisonnement, candidats barrés). Pas de triplet caché : dans une zone
+  de 5 cases au plus, il revient toujours à une paire sur les cases restantes.
+- Statistiques (`/stats`) : totaux, record et moyenne par niveau à côté de la
+  moyenne des amis, dernières grilles avec le rang du jour. Pas de série.
+- Calendrier (`/calendar`) : les grilles mois par mois ; le bandeau du haut ne
+  montre plus que les deux dernières semaines, avec une puce « Tout ».
+- Appli installable : `public/manifest.webmanifest`, icônes, et `public/sw.js`
+  (page en réseau d'abord, fichiers `/assets/` à empreinte en cache, jamais
+  l'API ; les anciens fichiers sont retirés à chaque nouvelle version).
 - Classement et saison à droite sur grand écran, sous la grille sur mobile ;
   bandeau des jours en haut (difficulté en couleur, temps des grilles finies).
 - Textes dans `packages/web/src/i18n/{fr,en}.ts` ; langue du navigateur par

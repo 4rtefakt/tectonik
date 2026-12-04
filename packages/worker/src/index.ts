@@ -2,6 +2,7 @@ import { cors, error, json, type Env } from "./http.js";
 import { authenticate, createPlayer, getPlayer, updatePlayer } from "./players.js";
 import { days, finish, getPuzzle, start } from "./game.js";
 import { addFriend, board, listFriends, removeFriend, season } from "./social.js";
+import { stats } from "./stats.js";
 
 export type { Env };
 
@@ -28,6 +29,7 @@ export default {
     if (path === "/api/finish" && method === "POST") return finish(request, env, me);
     if (path === "/api/days" && method === "GET") return days(env, me);
     if (path === "/api/friends" && method === "GET") return listFriends(env, me);
+    if (path === "/api/stats" && method === "GET") return stats(env, me);
 
     let m = path.match(/^\/api\/(puzzle|board|season)\/([0-9-]+)$/);
     if (m && method === "GET") {
