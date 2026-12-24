@@ -31,9 +31,12 @@
   --zone3: #e4e2f7;
   /* surlignages posés par-dessus les teintes */
   --over-related: rgba(22, 25, 29, 0.085);
-  --over-same: rgba(255, 200, 0, 0.55);
   --over-solved: rgba(31, 122, 62, 0.16);
   --over-hint: rgba(15, 110, 102, 0.22);
+  /* même chiffre que la case choisie : fond franc et cadre, lisibles d'un coup d'œil dans les deux thèmes */
+  --same: #ffb02e;
+  --same-ink: #16191d;
+  --same-ring: #8a4300;
   --shadow: 0 1px 2px rgba(20, 25, 30, 0.06), 0 8px 24px rgba(20, 25, 30, 0.06);
   --radius: 10px;
   --font: "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -70,9 +73,11 @@
     --zone2: #382630;
     --zone3: #292a45;
     --over-related: rgba(255, 255, 255, 0.075);
-    --over-same: rgba(242, 201, 76, 0.32);
     --over-solved: rgba(111, 212, 143, 0.16);
     --over-hint: rgba(95, 211, 196, 0.22);
+    --same: #7a5c00;
+    --same-ink: #ffffff;
+    --same-ring: #ffd54a;
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.35);
   }
 }
@@ -106,9 +111,11 @@
   --zone2: #382630;
   --zone3: #292a45;
   --over-related: rgba(255, 255, 255, 0.075);
-  --over-same: rgba(242, 201, 76, 0.32);
   --over-solved: rgba(111, 212, 143, 0.16);
   --over-hint: rgba(95, 211, 196, 0.22);
+  --same: #7a5c00;
+  --same-ink: #ffffff;
+  --same-ring: #ffd54a;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.35);
 }
 
@@ -237,7 +244,8 @@ footer { margin: 2.5rem auto 1.5rem; text-align: center; padding: 0 1rem env(saf
 .t-digit { font-size: calc(var(--cell) * 0.56); line-height: 1; font-weight: 500; color: var(--user); font-variant-numeric: tabular-nums; }
 .t-cell.given .t-digit { color: var(--ink); font-weight: 800; }
 .t-cell.related { background-image: linear-gradient(var(--over-related), var(--over-related)); }
-.t-cell.same { background-image: linear-gradient(var(--over-same), var(--over-same)); }
+.t-cell.same { background-image: linear-gradient(var(--same), var(--same)); box-shadow: inset 0 0 0 3px var(--same-ring); }
+.t-cell.same .t-digit { color: var(--same-ink); font-weight: 800; }
 .tecto .t-cell.selected { background: var(--mark); }
 .t-cell.selected .t-digit { color: #16191d; }
 .t-cell.selected.given .t-digit { color: #16191d; }
@@ -247,7 +255,7 @@ footer { margin: 2.5rem auto 1.5rem; text-align: center; padding: 0 1rem env(saf
 .tecto .t-cell.conflict.selected { background: var(--mark); }
 .t-cell.conflict.selected .t-digit { color: #9b1c12; }
 .t-notes { position: absolute; inset: 2px; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(2, 1fr); place-items: center; font-size: calc(var(--cell) * 0.27); line-height: 1; color: var(--muted); font-weight: 700; font-variant-numeric: tabular-nums; }
-.t-notes .hl { color: var(--accent); }
+.t-notes .hl { place-self: stretch; display: grid; place-items: center; border-radius: 3px; background: var(--same); color: var(--same-ink); }
 .big-notes .t-notes { inset: 0; font-size: calc(var(--cell) * 0.34); font-weight: 800; color: var(--ink); }
 .t-cell.selected .t-notes { color: #3d434b; }
 .tecto.solved .t-cell { background-image: linear-gradient(var(--over-solved), var(--over-solved)); }

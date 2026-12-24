@@ -100,7 +100,7 @@ export function TectonicGrid({ width, height, regions, givens, values, notes, se
                   ) : nd.length ? (
                     <span className="t-notes" aria-hidden>
                       {NOTE_POS.map((d) => (
-                        <span key={d} className={struck?.[i]?.includes(d) ? "struck" : d === selValue ? "hl" : ""}>
+                        <span key={d} className={struck?.[i]?.includes(d) ? "struck" : d === selValue && nd.includes(d) ? "hl" : ""}>
                           {nd.includes(d) ? d : ""}
                         </span>
                       ))}
