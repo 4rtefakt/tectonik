@@ -14,6 +14,8 @@ interface Props {
   selected: number | null;
   conflicts: Set<number> | null;
   onSelect?: (i: number) => void;
+  /** agir au toucher terminé, pas dès que le doigt se pose : faire défiler la page ne doit rien écrire */
+  onTap?: boolean;
   solved?: boolean;
   /** notes plus grosses et plus contrastées (réglage) */
   bigNotes?: boolean;
@@ -43,7 +45,7 @@ function regionPath(g: Geometry): string {
   return d;
 }
 
-export function TectonicGrid({ width, height, regions, givens, values, notes, selected, conflicts, onSelect, solved, bigNotes, tints = true, highlight, marks, struck, maxSize }: Props) {
+export function TectonicGrid({ width, height, regions, givens, values, notes, selected, conflicts, onSelect, onTap, solved, bigNotes, tints = true, highlight, marks, struck, maxSize }: Props) {
   const t = useT();
   const g = useMemo(() => (regions ? geometry({ width, height, regions }) : null), [width, height, regions]);
   const colors = useMemo(() => (g ? regionColors(g) : null), [g]);
@@ -90,10 +92,11 @@ export function TectonicGrid({ width, height, regions, givens, values, notes, se
                     onSelect
                       ? (e) => {
                           e.preventDefault();
-                          onSelect(i);
+                          if (!onTap) onSelect(i);
                         }
                       : undefined
                   }
+                  onClick={onSelect && onTap ? () => onSelect(i) : undefined}
                 >
                   {hidden ? null : v ? (
                     <span className="t-digit">{v}</span>

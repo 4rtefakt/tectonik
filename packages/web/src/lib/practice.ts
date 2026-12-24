@@ -22,7 +22,12 @@ function generate(difficulty: Difficulty): Promise<PuzzleData> {
         worker ??= new Worker(new URL("./practice.worker.ts", import.meta.url), { type: "module" });
         const w = worker;
         w.onmessage = (e: MessageEvent<PuzzleData>) => resolve(e.data);
-        w.onerror = (e) => reject(new Error(e.message));
+        w.onerror = (e) => {
+          // un worker en panne ne répond plus : le prochain essai en démarre un autre
+          w.terminate();
+          worker = null;
+          reject(new Error(e.message));
+        };
         w.postMessage({ difficulty, seed: randomSeed() } satisfies PracticeRequest);
       }),
   );
