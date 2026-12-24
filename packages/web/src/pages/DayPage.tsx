@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { dayKey, digitsToString, geometry, isComplete, penaltyMs, puzzleNumber, type AddFriendResponse, type BoardResponse, type Difficulty, type PuzzleData, type Score } from "@tectonik/shared";
 import { useT } from "../i18n/index.js";
 import { api, ApiError, links } from "../lib/api.js";
@@ -16,15 +16,21 @@ import { Link } from "../components/Link.js";
 import { ImageIcon, ShareIcon, SwordsIcon } from "../components/Icons.js";
 import { renderShareCard, shareImage } from "../lib/shareImage.js";
 
+/** Appelle `run` quand un profil vient d'être créé, pas s'il existait déjà à l'ouverture. */
+function useOnProfileCreated(run: () => void) {
+  const has = useIdentity().profile !== null;
+  const had = useRef(has);
+  useEffect(() => {
+    if (has && !had.current) run();
+    had.current = has;
+  }, [has, run]);
+}
+
 export function DayPage({ day: dayParam, duel }: { day?: string; duel?: string }) {
   const t = useT();
-  const { profile } = useIdentity();
   const days = useApi(() => api.days(), []);
   // profil créé (premier geste) : le bandeau peut montrer mes temps
-  const reloadDays = days.reload;
-  useEffect(() => {
-    if (profile) reloadDays();
-  }, [profile, reloadDays]);
+  useOnProfileCreated(days.reload);
   const today = days.data?.today ?? dayKey();
   const day = dayParam ?? today;
   return (
@@ -51,7 +57,7 @@ interface Started {
 
 function PuzzleArea({ day, today, duel, onProgress }: { day: string; today: string; duel?: string; onProgress: () => void }) {
   const t = useT();
-  const { profile, ensureProfile } = useIdentity();
+  const { profile, ensureProfile, withProfile } = useIdentity();
   const hasProfile = profile !== null;
   const challenge = useShare();
   const info = useApi(() => api.puzzle(day).then((p) => ({ ...p, offset: p.now - Date.now() })), [day]);
@@ -59,10 +65,7 @@ function PuzzleArea({ day, today, duel, onProgress }: { day: string; today: stri
   const board = useApi(() => (hasProfile ? api.board(day) : Promise.resolve(null)), [day, hasProfile]);
   const season = useApi(() => (hasProfile ? api.season(day) : Promise.resolve(null)), [day, hasProfile]);
   // profil créé pendant qu'on regarde la page : on recharge l'état de la grille sans effacer l'affichage
-  const reloadInfo = info.reload;
-  useEffect(() => {
-    if (hasProfile) reloadInfo();
-  }, [hasProfile, reloadInfo]);
+  useOnProfileCreated(info.reload);
   const [started, setStarted] = useState<Started | null>(null);
   const [solved, setSolved] = useState<{ score: Score; values: number[] } | null>(null);
   const [starting, setStarting] = useState(false);
@@ -97,8 +100,7 @@ function PuzzleArea({ day, today, duel, onProgress }: { day: string; today: stri
     setStarting(true);
     setStartError(false);
     try {
-      await ensureProfile();
-      const r = await api.start(day);
+      const r = await withProfile(() => api.start(day));
       setStarted({ puzzle: r.puzzle, startedAt: r.startedAt, offset: r.now - Date.now() });
       onProgress();
       requestAnimationFrame(showWholeGame);
@@ -115,7 +117,7 @@ function PuzzleArea({ day, today, duel, onProgress }: { day: string; today: stri
   const hasFriends = !!board.data && board.data.entries.length + board.data.waiting.length > 1;
 
   let main: React.ReactNode;
-  if (info.error) {
+  if (info.error && !p) {
     const code = info.error.code;
     main =
       code === "not_yet" || code === "not_found" ? (
@@ -218,7 +220,7 @@ function PuzzleArea({ day, today, duel, onProgress }: { day: string; today: stri
             <button
               type="button"
               className="subtle icon-btn"
-              onClick={() => void ensureProfile().then((me) => challenge.share(t.challengeOpen(puzzleNumber(day)), links.duel(day, me.friendCode)))}
+              onClick={() => void ensureProfile().then((me) => challenge.share(t.challengeOpen(puzzleNumber(day)), links.duel(day, me.friendCode)), () => challenge.notify(t.networkError))}
             >
               <SwordsIcon />
               {t.challenge}
@@ -313,7 +315,7 @@ function Result({ day, level, difficulty, score, fresh, board }: { day: string; 
       )}
       {me && board && <p className="result-rank">{t.rankAmong(me.rank, board.entries.length)}</p>}
       <div className="result-actions">
-        <button type="button" className="primary icon-btn" onClick={() => void ensureProfile().then((p) => share(t.challengeText(n, time), links.duel(day, p.friendCode)))}>
+        <button type="button" className="primary icon-btn" onClick={() => void ensureProfile().then((p) => share(t.challengeText(n, time), links.duel(day, p.friendCode)), () => notify(t.networkError))}>
           <SwordsIcon />
           {t.challenge}
         </button>
@@ -350,6 +352,7 @@ function DuelBanner({ code, day, board, myScore, onAdded }: { code: string; day:
   const t = useT();
   const { profile, ensureProfile } = useIdentity();
   const { note, share } = useShare();
+  const [failed, setFailed] = useState(false);
   const [state, setState] = useState<{ kind: "ok"; pseudo: string; added: boolean } | { kind: "self" } | { kind: "bad" } | null>(null);
 
   useEffect(() => {
@@ -379,10 +382,22 @@ function DuelBanner({ code, day, board, myScore, onAdded }: { code: string; day:
           <SwordsIcon /> {t.duelAnonTitle}
         </h2>
         <p>{t.duelAnon}</p>
-        <button type="button" className="primary icon-btn" onClick={() => void ensureProfile()}>
+        <button
+          type="button"
+          className="primary icon-btn"
+          onClick={() => {
+            setFailed(false);
+            ensureProfile().catch(() => setFailed(true));
+          }}
+        >
           <SwordsIcon />
           {t.duelAccept}
         </button>
+        {failed && (
+          <p className="error" role="alert">
+            {t.networkError}
+          </p>
+        )}
       </section>
     );
   if (!state) return null;

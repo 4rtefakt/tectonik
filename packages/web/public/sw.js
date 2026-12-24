@@ -1,7 +1,8 @@
 // Tectonik : service worker. Garde la coquille de l'appli (page et fichiers à
 // empreinte) pour l'installation et un démarrage rapide ; l'API n'est jamais
 // mise en cache (grilles, chrono et classement viennent toujours du serveur).
-const CACHE = "tectonik-v1";
+// v2 : jette les caches v1, où une page HTML a pu être gardée à la place d'un script
+const CACHE = "tectonik-v2";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -20,6 +21,10 @@ self.addEventListener("activate", (event) => {
       .then(() => self.clients.claim()),
   );
 });
+
+// Un fichier absent reçoit la page HTML avec un statut 200 (site à page unique) :
+// on ne garde donc une réponse que si elle est du type attendu.
+const isHtml = (res) => (res.headers.get("content-type") ?? "").includes("text/html");
 
 const refs = (text) => [...text.matchAll(/\/assets\/[^"'\s)`]+/g)].map((m) => m[0]);
 
@@ -52,7 +57,7 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          if (res.ok) {
+          if (res.ok && isHtml(res)) {
             const copy = res.clone();
             event.waitUntil(
               copy.text().then(async (html) => {
@@ -76,7 +81,7 @@ self.addEventListener("fetch", (event) => {
         (hit) =>
           hit ||
           fetch(req).then((res) => {
-            if (res.ok) {
+            if (res.ok && !isHtml(res)) {
               const copy = res.clone();
               event.waitUntil(caches.open(CACHE).then((c) => c.put(req, copy)));
             }
